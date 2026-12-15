@@ -20,6 +20,10 @@ class DetailsPane(QWidget):
 		super().__init__()
 		self.form = QFormLayout(self)
 		self.title = QLabel("Select a drive or partition")
+		title_font = self.title.font()
+		title_font.setPointSize(15)
+		title_font.setBold(True)
+		self.title.setFont(title_font)
 		self.form.addRow(self.title)
 
 	def show_drive(self, drive: Drive) -> None:

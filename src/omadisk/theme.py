@@ -37,6 +37,14 @@ class Theme:
 			color: {self.foreground};
 			border: 1px solid {self.muted};
 			alternate-background-color: {self.lighter_background};
+			font-size: 14px;
+			outline: none;
+		}}
+		QTreeWidget::item {{
+			padding: 5px 6px;
+		}}
+		QTreeWidget::item:hover {{
+			background-color: {self.lighter_background};
 		}}
 		QTreeWidget::item:selected {{
 			background-color: {self.selection};
@@ -60,5 +68,35 @@ class Theme:
 		QProgressBar::chunk {{
 			background-color: {self.accent};
 			border-radius: 3px;
+		}}
+		QToolBar {{
+			background-color: {self.background};
+			border: none;
+			border-bottom: 1px solid {self.muted};
+			padding: 4px 8px;
+			spacing: 8px;
+		}}
+		QToolButton {{
+			background-color: {self.lighter_background};
+			color: {self.foreground};
+			border: 1px solid {self.muted};
+			border-radius: 4px;
+			padding: 4px 12px;
+		}}
+		QToolButton:hover {{
+			border-color: {self.accent};
+			color: {self.accent};
+		}}
+		QStatusBar {{
+			background-color: {self.dark_background};
+			color: {self.dark_foreground};
+			border-top: 1px solid {self.muted};
+		}}
+		QSplitter::handle {{
+			background-color: {self.muted};
+			width: 2px;
+		}}
+		QSplitter::handle:hover {{
+			background-color: {self.accent};
 		}}
 		"""
