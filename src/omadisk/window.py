@@ -1,39 +1,115 @@
-from PySide6.QtWidgets import QMainWindow, QTreeWidget, QTreeWidgetItem
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+	QFormLayout,
+	QHeaderView,
+	QLabel,
+	QMainWindow,
+	QSplitter,
+	QTreeWidget,
+	QTreeWidgetItem,
+	QWidget,
+)
 
-from omadisk.drives import DriveReader
+from omadisk.drives import Drive, DriveReader, Partition
+
+
+class DetailsPane(QWidget):
+	def __init__(self) -> None:
+		super().__init__()
+		self.form = QFormLayout(self)
+		self.title = QLabel("Select a drive or partition")
+		self.form.addRow(self.title)
+
+	def show_drive(self, drive: Drive) -> None:
+		self._clear()
+		self.title.setText(drive.model or drive.name)
+		self.form.addRow("Device", QLabel(f"/dev/{drive.name}"))
+		self.form.addRow("Size", QLabel(drive.size))
+		self.form.addRow("Partitions", QLabel(str(len(drive.partitions))))
+
+	def show_partition(self, part: Partition) -> None:
+		self._clear()
+		self.title.setText(f"/dev/{part.name}")
+		self.form.addRow("Size", QLabel(part.size))
+		self.form.addRow("Filesystem", QLabel(part.fstype or "—"))
+		self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
+		free = part.free or "—"
+		if part.used_percent:
+			free = f"{free}  ({part.used_percent} used)"
+		self.form.addRow("Free", QLabel(free))
+
+	def _clear(self) -> None:
+		while self.form.rowCount() > 1:
+			self.form.removeRow(1)
 
 
 class MainWindow(QMainWindow):
 	def __init__(self) -> None:
 		super().__init__()
 		self.setWindowTitle("omadisk")
-		self.resize(960, 600)
+		self.resize(1100, 640)
+		self.setMinimumSize(820, 480)
 
 		self.tree = QTreeWidget()
-		self.tree.setHeaderLabels(["Device", "Size", "Free", "Filesystem", "Mounted at"])
-		self.setCentralWidget(self.tree)
+		self.tree.setMinimumWidth(520)
+		self.tree.setHeaderLabels(
+			["Device", "Size", "Free", "Filesystem", "Mounted at"]
+		)
+		header = self.tree.header()
+		header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+		for column in range(1, 5):
+			header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+		self.tree.currentItemChanged.connect(self._on_select)
+
+		self.details = DetailsPane()
+		self.details.setMinimumWidth(280)
+		self.details.setMaximumWidth(420)
+
+		splitter = QSplitter()
+		splitter.addWidget(self.tree)
+		splitter.addWidget(self.details)
+		splitter.setStretchFactor(0, 3)
+		splitter.setStretchFactor(1, 2)
+		splitter.setCollapsible(0, False)
+		splitter.setCollapsible(1, False)
+		self.setCentralWidget(splitter)
+		width = self.width()
+		splitter.setSizes([width * 3 // 4, width // 4])
+
 		self.refresh()
 
 	def refresh(self) -> None:
 		self.tree.clear()
 		for drive in DriveReader().read():
 			label = drive.model or drive.name
-			top = QTreeWidgetItem([f"{label}  (/dev/{drive.name})", drive.size, "", "", ""])
+			top = QTreeWidgetItem(
+				[f"{label}  (/dev/{drive.name})", drive.size, "", "", ""]
+			)
+			top.setData(0, Qt.ItemDataRole.UserRole, drive)
 			for part in drive.partitions:
 				free = part.free or "—"
 				if part.used_percent:
-					free = f"{free} ({part.used_percent} used)"
-				top.addChild(
-					QTreeWidgetItem(
-						[
-							f"/dev/{part.name}",
-							part.size,
-							free,
-							part.fstype or "—",
-							part.mountpoint or "—",
-						]
-					)
+					free = f"{free}  ({part.used_percent} used)"
+				child = QTreeWidgetItem(
+					[
+						f"/dev/{part.name}",
+						part.size,
+						free,
+						part.fstype or "—",
+						part.mountpoint or "—",
+					]
 				)
+				child.setData(0, Qt.ItemDataRole.UserRole, part)
+				top.addChild(child)
 			self.tree.addTopLevelItem(top)
 			top.setExpanded(True)
 		self.tree.resizeColumnToContents(0)
+
+	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
+		if current is None:
+			return
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		if isinstance(data, Drive):
+			self.details.show_drive(data)
+		elif isinstance(data, Partition):
+			self.details.show_partition(data)
