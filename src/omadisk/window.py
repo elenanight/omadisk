@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
 	QFormLayout,
 	QHeaderView,
@@ -67,59 +67,66 @@ class DetailsPane(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle("omadisk")
-        self.resize(1100, 640)
-        self.setMinimumSize(820, 480)
+	def __init__(self) -> None:
+		super().__init__()
+		self.setWindowTitle("omadisk")
+		self.resize(1100, 640)
+		self.setMinimumSize(820, 480)
 
-        self.status = self.statusBar()
+		self.details_pinned: bool | None = None
 
-        self.tree = QTreeWidget()
-        self.tree.setMinimumWidth(520)
-        self.tree.setHeaderLabels(
+		self.status = self.statusBar()
+
+		self.tree = QTreeWidget()
+		self.tree.setMinimumWidth(520)
+		self.tree.setHeaderLabels(
 			["Device", "Size", "Free", "Filesystem", "Mounted at"]
 		)
-        header = self.tree.header()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in range(1, 5):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
-        self.tree.currentItemChanged.connect(self._on_select)
+		header = self.tree.header()
+		header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+		for column in range(1, 5):
+			header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+		self.tree.currentItemChanged.connect(self._on_select)
 
-        self.details = DetailsPane()
-        self.details.setMinimumWidth(280)
-        self.details.setMaximumWidth(420)
+		self.details = DetailsPane()
+		self.details.setMinimumWidth(280)
+		self.details.setMaximumWidth(420)
 
-        splitter = QSplitter()
-        splitter.addWidget(self.tree)
-        splitter.addWidget(self.details)
-        splitter.setStretchFactor(0, 3)
-        splitter.setStretchFactor(1, 2)
-        splitter.setCollapsible(0, False)
-        splitter.setCollapsible(1, False)
-        self.setCentralWidget(splitter)
-        width = self.width()
-        splitter.setSizes([width * 3 // 4, width // 4])
+		self.splitter = QSplitter()
+		self.splitter.addWidget(self.tree)
+		self.splitter.addWidget(self.details)
+		self.splitter.setStretchFactor(0, 3)
+		self.splitter.setStretchFactor(1, 2)
+		self.splitter.setCollapsible(0, False)
+		self.splitter.setCollapsible(1, False)
+		self.setCentralWidget(self.splitter)
+		width = self.width()
+		self.splitter.setSizes([width * 3 // 4, width // 4])
 
-        self.refresh()
+		self.refresh()
 
-        toolbar = self.addToolBar("Main")
-        toolbar.setMovable(False)
+		toolbar = self.addToolBar("Main")
+		toolbar.setMovable(False)
 
-        refresh_action = QAction("Refresh", self)
-        refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
-        refresh_action.triggered.connect(self.refresh)
-        toolbar.addAction(refresh_action)
-        self.addAction(refresh_action)
+		refresh_action = QAction("Refresh", self)
+		refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
+		refresh_action.triggered.connect(self.refresh)
+		toolbar.addAction(refresh_action)
+		self.addAction(refresh_action)
 
-    def refresh(self) -> None:
-        selected = self._selected_name()
-        self.details.clear()
-        self.tree.clear()
-        drives = DriveReader().read()
-        for drive in drives:
-            label = drive.model or drive.name
-            top = QTreeWidgetItem(
+		toggle_details = QAction("Toggle Details", self)
+		toggle_details.setShortcut("Alt+D")
+		toggle_details.triggered.connect(self._toggle_details)
+		self.addAction(toggle_details)
+
+	def refresh(self) -> None:
+		selected = self._selected_name()
+		self.details.clear()
+		self.tree.clear()
+		drives = DriveReader().read()
+		for drive in drives:
+			label = drive.model or drive.name
+			top = QTreeWidgetItem(
 				[
 					f"{Icons.for_drive(drive)}  {label}  (/dev/{drive.name})",
 					drive.size,
@@ -128,59 +135,81 @@ class MainWindow(QMainWindow):
 					"",
 				]
 			)
-            top.setData(0, Qt.ItemDataRole.UserRole, drive)
-            for part in drive.partitions:
-                free = part.free or "—"
-                if part.used_percent:
-                    free = f"{free}  ({part.used_percent} used)"
-                name = f"{Icons.for_partition(part)}  /dev/{part.name}"
-                if part.label:
-                    name = (
-                        f"{Icons.for_partition(part)}  {part.label}  /dev/{part.name}"
-                    )
-                child = QTreeWidgetItem(
-                    [
-                        name,
-                        part.size,
-                        free,
-                        part.fstype or "—",
-                        part.mountpoint or "—",
-                    ]
-                )
-                child.setData(0, Qt.ItemDataRole.UserRole, part)
-                top.addChild(child)
-            self.tree.addTopLevelItem(top)
-            top.setExpanded(True)
-        self.tree.resizeColumnToContents(0)
+			top.setData(0, Qt.ItemDataRole.UserRole, drive)
+			for part in drive.partitions:
+				free = part.free or "—"
+				if part.used_percent:
+					free = f"{free}  ({part.used_percent} used)"
+				name = f"{Icons.for_partition(part)}  /dev/{part.name}"
+				if part.label:
+					name = (
+						f"{Icons.for_partition(part)}  {part.label}  /dev/{part.name}"
+					)
+				child = QTreeWidgetItem(
+					[
+						name,
+						part.size,
+						free,
+						part.fstype or "—",
+						part.mountpoint or "—",
+					]
+				)
+				child.setData(0, Qt.ItemDataRole.UserRole, part)
+				top.addChild(child)
+			self.tree.addTopLevelItem(top)
+			top.setExpanded(True)
+		self.tree.resizeColumnToContents(0)
 
-        partitions = sum(len(drive.partitions) for drive in drives)
-        self.status.showMessage(f"{len(drives)} drives · {partitions} partitions")
+		partitions = sum(len(drive.partitions) for drive in drives)
+		self.status.showMessage(
+			f"{len(drives)} drives · {partitions} partitions · Alt+D toggles details"
+		)
 
-        if selected:
-            self._reselect(selected)
+		if selected:
+			self._reselect(selected)
 
-    def _selected_name(self) -> str | None:
-        current = self.tree.currentItem()
-        if current is None:
-            return None
-        data = current.data(0, Qt.ItemDataRole.UserRole)
-        return data.name if data is not None else None
+	def _selected_name(self) -> str | None:
+		current = self.tree.currentItem()
+		if current is None:
+			return None
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		return data.name if data is not None else None
 
-    def _reselect(self, name: str) -> None:
-        for index in range(self.tree.topLevelItemCount()):
-            top = self.tree.topLevelItem(index)
-            candidates = [top] + [top.child(i) for i in range(top.childCount())]
-            for item in candidates:
-                data = item.data(0, Qt.ItemDataRole.UserRole)
-                if data is not None and data.name == name:
-                    self.tree.setCurrentItem(item)
-                    return
+	def _reselect(self, name: str) -> None:
+		for index in range(self.tree.topLevelItemCount()):
+			top = self.tree.topLevelItem(index)
+			candidates = [top] + [top.child(i) for i in range(top.childCount())]
+			for item in candidates:
+				data = item.data(0, Qt.ItemDataRole.UserRole)
+				if data is not None and data.name == name:
+					self.tree.setCurrentItem(item)
+					return
 
-    def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
-        if current is None:
-            return
-        data = current.data(0, Qt.ItemDataRole.UserRole)
-        if isinstance(data, Drive):
-            self.details.show_drive(data)
-        elif isinstance(data, Partition):
-            self.details.show_partition(data)
+	def _set_details_visible(self, visible: bool) -> None:
+		self.details.setVisible(visible)
+		QTimer.singleShot(0, lambda: self._apply_split(visible))
+
+	def _apply_split(self, visible: bool) -> None:
+		width = self.splitter.width()
+		if visible:
+			self.splitter.setSizes([width * 3 // 4, width // 4])
+		else:
+			self.splitter.setSizes([width, 0])
+
+	def _toggle_details(self) -> None:
+		self.details_pinned = not self.details.isVisible()
+		self._set_details_visible(self.details_pinned)
+
+	def resizeEvent(self, event) -> None:
+		super().resizeEvent(event)
+		if self.details_pinned is None:
+			self._set_details_visible(event.size().width() >= 900)
+
+	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
+		if current is None:
+			return
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		if isinstance(data, Drive):
+			self.details.show_drive(data)
+		elif isinstance(data, Partition):
+			self.details.show_partition(data)
