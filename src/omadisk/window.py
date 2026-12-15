@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 	QTreeWidget,
 	QTreeWidgetItem,
 	QWidget,
+	QProgressBar,
 )
 from PySide6.QtGui import QAction, QKeySequence
 
@@ -38,8 +39,13 @@ class DetailsPane(QWidget):
 		self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
 		free = part.free or "—"
 		if part.used_percent:
-			free = f"{free}  ({part.used_percent} used)"
-		self.form.addRow("Free", QLabel(free))
+			bar = QProgressBar()
+			bar.setRange(0, 100)
+			bar.setValue(int(part.used_percent.rstrip("%")))
+			bar.setTextVisible(True)
+			bar.setFormat(f"{part.used_percent} used")
+			self.form.addRow("Usage", bar)
+
 
 	def _clear(self) -> None:
 		while self.form.rowCount() > 1:
