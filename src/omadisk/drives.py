@@ -20,7 +20,15 @@ class Drive:
 	name: str
 	model: str | None
 	size: str
+	transport: str | None = None
+	serial: str | None = None
+	removable: bool = False
+	rotational: bool = False
 	partitions: list[Partition] = field(default_factory=list)
+
+	@property
+	def kind(self) -> str:
+		return "HDD" if self.rotational else "SSD"
 
 
 class DriveReader:
@@ -31,7 +39,7 @@ class DriveReader:
 				"lsblk",
 				"--json",
 				"-o",
-				"NAME,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINT,FSAVAIL,FSUSE%,LABEL,UUID",
+				"NAME,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINT,FSAVAIL,FSUSE%,LABEL,UUID,TRAN,SERIAL,RM,ROTA",
 			],
 			capture_output=True,
 			text=True,
@@ -48,6 +56,10 @@ class DriveReader:
 				name=device["name"],
 				model=device.get("model"),
 				size=device["size"],
+				transport=device.get("tran"),
+				serial=device.get("serial"),
+				removable=bool(device.get("rm")),
+				rotational=bool(device.get("rota")),
 			)
 			for child in device.get("children", []):
 				drive.partitions.append(

@@ -27,6 +27,10 @@ class DetailsPane(QWidget):
 		self.title.setText(drive.model or drive.name)
 		self.form.addRow("Device", QLabel(f"/dev/{drive.name}"))
 		self.form.addRow("Size", QLabel(drive.size))
+		self.form.addRow("Kind", QLabel(drive.kind))
+		self.form.addRow("Connection", QLabel(drive.transport or "—"))
+		self.form.addRow("Serial", QLabel(drive.serial or "—"))
+		self.form.addRow("Removable", QLabel("Yes" if drive.removable else "No"))
 		self.form.addRow("Partitions", QLabel(str(len(drive.partitions))))
 
 	def show_partition(self, part: Partition) -> None:
