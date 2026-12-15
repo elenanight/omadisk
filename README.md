@@ -30,6 +30,9 @@ Requires Python 3.14+ and uv.
 
     uv run omadisk
 
+Requires a Nerd Font for drive icons (Omarchy includes one).
+- Without it the app still runs; icons may show as boxes.
+
 ## Design
 
 - Python + PySide6 (Qt), class-based and modular

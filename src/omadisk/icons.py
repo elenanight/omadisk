@@ -1,0 +1,21 @@
+from omadisk.drives import Drive, Partition
+
+
+class Icons:
+    HDD = "\U000f02ca"  # 󰋊 hard disk
+    SSD = "\U000f061a"  # 󰘚 solid state disk
+    USB = "\U000f0553"  # 󰕓 usb
+    LOCK = "\U000f033e"  # 󰌾 lock
+    PARTITION = "\U000f024b"  # 󰉋 folder-ish / partition
+
+    @classmethod
+    def for_drive(cls, drive: Drive) -> str:
+        if drive.transport == "usb":
+            return cls.USB
+        return cls.HDD if drive.rotational else cls.SSD
+
+    @classmethod
+    def for_partition(cls, part: Partition) -> str:
+        if part.fstype == "crypto_LUKS":
+            return cls.LOCK
+        return cls.PARTITION
