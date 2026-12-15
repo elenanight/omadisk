@@ -11,11 +11,14 @@ from PySide6.QtWidgets import (
 	QTreeWidgetItem,
 	QWidget,
 	QProgressBar,
+	QVBoxLayout
 )
+
 from PySide6.QtGui import QAction, QKeySequence
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.icons import Icons
 from omadisk.viewport import Viewport
+from omadisk.operations import OperationsStrip
 
 class DetailsPane(QWidget):
 	def __init__(self) -> None:
@@ -103,7 +106,16 @@ class MainWindow(QMainWindow):
 		self.splitter.setStretchFactor(1, 2)
 		self.splitter.setCollapsible(0, False)
 		self.splitter.setCollapsible(1, False)
-		self.setCentralWidget(self.splitter)
+
+		self.operations = OperationsStrip()
+		central = QWidget()
+		central_layout = QVBoxLayout(central)
+		central_layout.setContentsMargins(0, 0, 0, 0)
+		central_layout.setSpacing(0)
+		central_layout.addWidget(self.splitter, 1)
+		central_layout.addWidget(self.operations, 0)
+		self.setCentralWidget(central)
+
 		width = self.width()
 		self.splitter.setSizes([width * 3 // 4, width // 4])
 
@@ -135,6 +147,13 @@ class MainWindow(QMainWindow):
 		toggle_details.setShortcut("Alt+D")
 		toggle_details.triggered.connect(self._toggle_details)
 		self.addAction(toggle_details)
+
+		toggle_ops = QAction("Toggle Operations", self)
+		toggle_ops.setShortcut("Alt+O")
+		toggle_ops.triggered.connect(
+			lambda: self.operations.setVisible(not self.operations.isVisible())
+		)
+		self.addAction(toggle_ops)
 
 	def refresh(self) -> None:
 		selected = self._selected_name()
