@@ -70,6 +70,8 @@ class MainWindow(QMainWindow):
 		self.resize(1100, 640)
 		self.setMinimumSize(820, 480)
 
+		self.status = self.statusBar()
+
 		self.tree = QTreeWidget()
 		self.tree.setMinimumWidth(520)
 		self.tree.setHeaderLabels(
@@ -110,7 +112,8 @@ class MainWindow(QMainWindow):
 	def refresh(self) -> None:
 		self.details.clear()
 		self.tree.clear()
-		for drive in DriveReader().read():
+		drives = DriveReader().read()
+		for drive in drives:
 			label = drive.model or drive.name
 			top = QTreeWidgetItem(
 				[f"{label}  (/dev/{drive.name})", drive.size, "", "", ""]
@@ -137,6 +140,9 @@ class MainWindow(QMainWindow):
 			self.tree.addTopLevelItem(top)
 			top.setExpanded(True)
 		self.tree.resizeColumnToContents(0)
+
+		partitions = sum(len(drive.partitions) for drive in drives)
+		self.status.showMessage(f"{len(drives)} drives · {partitions} partitions")
 
 	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
 		if current is None:
