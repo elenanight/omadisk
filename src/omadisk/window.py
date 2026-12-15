@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 	QTreeWidgetItem,
 	QWidget,
 )
+from PySide6.QtGui import QAction, QKeySequence
 
 from omadisk.drives import Drive, DriveReader, Partition
 
@@ -40,7 +41,14 @@ class DetailsPane(QWidget):
 
 	def _clear(self) -> None:
 		while self.form.rowCount() > 1:
-			self.form.removeRow(1)
+			row = self.form.takeRow(1)
+			for item in (row.labelItem, row.fieldItem):
+				if item is not None and item.widget() is not None:
+					item.widget().deleteLater()
+
+	def clear(self) -> None:
+		self._clear()
+		self.title.setText("Select a drive or partition")
 
 
 class MainWindow(QMainWindow):
@@ -78,7 +86,17 @@ class MainWindow(QMainWindow):
 
 		self.refresh()
 
+		toolbar = self.addToolBar("Main")
+		toolbar.setMovable(False)
+
+		refresh_action = QAction("Refresh", self)
+		refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
+		refresh_action.triggered.connect(self.refresh)
+		toolbar.addAction(refresh_action)
+		self.addAction(refresh_action)
+
 	def refresh(self) -> None:
+		self.details.clear()
 		self.tree.clear()
 		for drive in DriveReader().read():
 			label = drive.model or drive.name
