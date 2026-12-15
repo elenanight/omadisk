@@ -1,0 +1,52 @@
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class Theme:
+    mode: str = "dark"
+    accent: str = "#7aa2f7"
+    selection: str = "#283457"
+    muted: str = "#565f89"
+    background: str = "#1a1b26"
+    dark_background: str = "#16161e"
+    lighter_background: str = "#24283b"
+    foreground: str = "#c0caf5"
+    dark_foreground: str = "#a9b1d6"
+    light_foreground: str = "#c0caf5"
+
+    @classmethod
+    def load(cls) -> "Theme":
+        path = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
+        try:
+            data = tomllib.loads(path.read_text())
+        except OSError, tomllib.TOMLDecodeError:
+            return cls()
+        known = {field for field in cls.__dataclass_fields__}
+        return cls(**{key: value for key, value in data.items() if key in known})
+
+    def stylesheet(self) -> str:
+        return f"""
+        QMainWindow, QWidget {{
+            background-color: {self.background};
+            color: {self.foreground};
+        }}
+        QTreeWidget {{
+            background-color: {self.dark_background};
+            color: {self.foreground};
+            border: 1px solid {self.muted};
+            alternate-background-color: {self.lighter_background};
+        }}
+        QTreeWidget::item:selected {{
+            background-color: {self.selection};
+            color: {self.foreground};
+        }}
+        QHeaderView::section {{
+            background-color: {self.lighter_background};
+            color: {self.light_foreground};
+            border: none;
+            border-right: 1px solid {self.muted};
+            padding: 4px 8px;
+        }}
+        """

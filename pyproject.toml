@@ -1,0 +1,15 @@
+[project]
+name = "omadisk"
+version = "0.1.0"
+description = "A disk manager for Omarchy — between GNOME Disks and GParted, with pausable, chainable operations"
+readme = "README.md"
+authors = [{ name = "Elena Burt" }]
+requires-python = ">=3.14"
+dependencies = ["pyside6>=6.12.1"]
+
+[project.scripts]
+omadisk = "omadisk:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
