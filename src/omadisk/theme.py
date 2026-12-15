@@ -99,4 +99,16 @@ class Theme:
 		QSplitter::handle:hover {{
 			background-color: {self.accent};
 		}}
+		QPushButton {{
+			background-color: {self.lighter_background};
+			color: {self.foreground};
+			border: 1px solid {self.muted};
+			border-radius: 4px;
+			padding: 2px 10px;
+			text-align: left;
+		}}
+		QPushButton:hover {{
+			border-color: {self.accent};
+			color: {self.accent};
+		}}
 		"""
