@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QAction, QKeySequence
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.icons import Icons
+from omadisk.viewport import Viewport
 
 class DetailsPane(QWidget):
 	def __init__(self) -> None:
@@ -190,9 +191,17 @@ class MainWindow(QMainWindow):
 		QTimer.singleShot(0, lambda: self._apply_split(visible))
 
 	def _apply_split(self, visible: bool) -> None:
+		if self.splitter.orientation() is Qt.Orientation.Vertical:
+			height = self.splitter.height()
+			self.splitter.setSizes([height * 2 // 3, height // 3])
+			return
 		width = self.splitter.width()
 		if visible:
-			self.splitter.setSizes([width * 3 // 4, width // 4])
+			tree_share, details_share = Viewport.from_width(self.width()).split
+			total = tree_share + details_share
+			self.splitter.setSizes(
+				[width * tree_share // total, width * details_share // total]
+			)
 		else:
 			self.splitter.setSizes([width, 0])
 
@@ -202,8 +211,15 @@ class MainWindow(QMainWindow):
 
 	def resizeEvent(self, event) -> None:
 		super().resizeEvent(event)
+		viewport = Viewport.from_width(event.size().width())
+		orientation = (
+			Qt.Orientation.Vertical if viewport.stacked else Qt.Orientation.Horizontal
+		)
+		if self.splitter.orientation() is not orientation:
+			self.splitter.setOrientation(orientation)
+			QTimer.singleShot(0, lambda: self._apply_split(True))
 		if self.details_pinned is None:
-			self._set_details_visible(event.size().width() >= 900)
+			self._set_details_visible(viewport.show_details)
 
 	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
 		if current is None:
