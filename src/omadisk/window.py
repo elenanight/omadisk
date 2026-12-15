@@ -1,5 +1,7 @@
+from importlib.metadata import version
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
+	QSizePolicy,
 	QFormLayout,
 	QHeaderView,
 	QLabel,
@@ -70,7 +72,8 @@ class DetailsPane(QWidget):
 class MainWindow(QMainWindow):
 	def __init__(self) -> None:
 		super().__init__()
-		self.setWindowTitle("omadisk")
+		self.setWindowTitle(f"omadisk {version('omadisk')}")
+
 		self.resize(1100, 640)
 		self.setMinimumSize(820, 480)
 
@@ -112,6 +115,19 @@ class MainWindow(QMainWindow):
 		refresh_action = QAction("Refresh", self)
 		refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
 		refresh_action.triggered.connect(self.refresh)
+
+		spacer = QWidget()
+		spacer.setSizePolicy(
+			QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+		)
+
+		title_label = QLabel(f"omadisk {version('omadisk')}")
+		title_font = title_label.font()
+		title_font.setBold(True)
+		title_label.setFont(title_font)
+		toolbar.addWidget(title_label)
+		
+		toolbar.addWidget(spacer)
 		toolbar.addAction(refresh_action)
 		self.addAction(refresh_action)
 
