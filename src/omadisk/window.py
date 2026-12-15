@@ -33,6 +33,8 @@ class DetailsPane(QWidget):
 		self.title.setText(f"/dev/{part.name}")
 		self.form.addRow("Size", QLabel(part.size))
 		self.form.addRow("Filesystem", QLabel(part.fstype or "—"))
+		self.form.addRow("Label", QLabel(part.label or "—"))
+		self.form.addRow("UUID", QLabel(part.uuid or "—"))
 		self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
 		free = part.free or "—"
 		if part.used_percent:
@@ -108,9 +110,12 @@ class MainWindow(QMainWindow):
 				free = part.free or "—"
 				if part.used_percent:
 					free = f"{free}  ({part.used_percent} used)"
+				name = f"/dev/{part.name}"
+				if part.label:
+					name = f"{part.label}  ({name})"
 				child = QTreeWidgetItem(
 					[
-						f"/dev/{part.name}",
+						name,
 						part.size,
 						free,
 						part.fstype or "—",

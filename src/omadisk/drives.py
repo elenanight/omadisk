@@ -11,6 +11,8 @@ class Partition:
 	mountpoint: str | None
 	free: str | None = None
 	used_percent: str | None = None
+	label: str | None = None
+	uuid: str | None = None
 
 
 @dataclass
@@ -22,9 +24,15 @@ class Drive:
 
 
 class DriveReader:
+
 	def read(self) -> list[Drive]:
 		result = subprocess.run(
-			["lsblk", "--json", "-o", "NAME,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINT,FSAVAIL,FSUSE%"],
+			[
+				"lsblk",
+				"--json",
+				"-o",
+				"NAME,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINT,FSAVAIL,FSUSE%,LABEL,UUID",
+			],
 			capture_output=True,
 			text=True,
 			check=True,
@@ -50,6 +58,8 @@ class DriveReader:
 						mountpoint=child.get("mountpoint"),
 						free=child.get("fsavail"),
 						used_percent=child.get("fsuse%"),
+						label=child.get("label"),
+						uuid=child.get("uuid"),
 					)
 				)
 			drives.append(drive)
