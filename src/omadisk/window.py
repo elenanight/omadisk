@@ -110,6 +110,7 @@ class MainWindow(QMainWindow):
 		self.addAction(refresh_action)
 
 	def refresh(self) -> None:
+		selected = self._selected_name()
 		self.details.clear()
 		self.tree.clear()
 		drives = DriveReader().read()
@@ -143,6 +144,26 @@ class MainWindow(QMainWindow):
 
 		partitions = sum(len(drive.partitions) for drive in drives)
 		self.status.showMessage(f"{len(drives)} drives · {partitions} partitions")
+
+		if selected:
+			self._reselect(selected)
+
+	def _selected_name(self) -> str | None:
+		current = self.tree.currentItem()
+		if current is None:
+			return None
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		return data.name if data is not None else None
+
+	def _reselect(self, name: str) -> None:
+		for index in range(self.tree.topLevelItemCount()):
+			top = self.tree.topLevelItem(index)
+			candidates = [top] + [top.child(i) for i in range(top.childCount())]
+			for item in candidates:
+				data = item.data(0, Qt.ItemDataRole.UserRole)
+				if data is not None and data.name == name:
+					self.tree.setCurrentItem(item)
+					return
 
 	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
 		if current is None:
