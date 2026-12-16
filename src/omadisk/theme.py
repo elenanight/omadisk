@@ -5,29 +5,29 @@ from pathlib import Path
 
 @dataclass
 class Theme:
-	mode: str = "dark"
-	accent: str = "#7aa2f7"
-	selection: str = "#283457"
-	muted: str = "#565f89"
-	background: str = "#1a1b26"
-	dark_background: str = "#16161e"
-	lighter_background: str = "#24283b"
-	foreground: str = "#c0caf5"
-	dark_foreground: str = "#a9b1d6"
-	light_foreground: str = "#c0caf5"
+    mode: str = "dark"
+    accent: str = "#7aa2f7"
+    selection: str = "#283457"
+    muted: str = "#565f89"
+    background: str = "#1a1b26"
+    dark_background: str = "#16161e"
+    lighter_background: str = "#24283b"
+    foreground: str = "#c0caf5"
+    dark_foreground: str = "#a9b1d6"
+    light_foreground: str = "#c0caf5"
 
-	@classmethod
-	def load(cls) -> "Theme":
-		path = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
-		try:
-			data = tomllib.loads(path.read_text())
-		except OSError, tomllib.TOMLDecodeError:
-			return cls()
-		known = {field for field in cls.__dataclass_fields__}
-		return cls(**{key: value for key, value in data.items() if key in known})
+    @classmethod
+    def load(cls) -> "Theme":
+        path = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
+        try:
+            data = tomllib.loads(path.read_text())
+        except OSError, tomllib.TOMLDecodeError:
+            return cls()
+        known = {field for field in cls.__dataclass_fields__}
+        return cls(**{key: value for key, value in data.items() if key in known})
 
-	def stylesheet(self) -> str:
-		return f"""
+    def stylesheet(self) -> str:
+        return f"""
 		QMainWindow, QWidget {{
 			background-color: {self.background};
 			color: {self.foreground};
@@ -110,5 +110,45 @@ class Theme:
 		QPushButton:hover {{
 			border-color: {self.accent};
 			color: {self.accent};
+		}}
+		QScrollBar:vertical {{
+			background-color: {self.dark_background};
+			width: 10px;
+			margin: 0;
+			border: none;
+		}}
+		QScrollBar::handle:vertical {{
+			background-color: {self.muted};
+			border-radius: 5px;
+			min-height: 30px;
+		}}
+		QScrollBar::handle:vertical:hover {{
+			background-color: {self.accent};
+		}}
+		QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+			height: 0;
+		}}
+		QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+			background: none;
+		}}
+		QScrollBar:horizontal {{
+			background-color: {self.dark_background};
+			height: 10px;
+			margin: 0;
+			border: none;
+		}}
+		QScrollBar::handle:horizontal {{
+			background-color: {self.muted};
+			border-radius: 5px;
+			min-width: 30px;
+		}}
+		QScrollBar::handle:horizontal:hover {{
+			background-color: {self.accent};
+		}}
+		QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+			width: 0;
+		}}
+		QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+			background: none;
 		}}
 		"""

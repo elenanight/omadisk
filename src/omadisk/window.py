@@ -12,10 +12,12 @@ from PySide6.QtWidgets import (
 	QWidget,
 	QProgressBar,
 	QVBoxLayout,
-	QPushButton
+	QPushButton,
+	QScrollArea,
 )
 
 from PySide6.QtGui import QAction, QKeySequence
+from omadisk import viewport
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.icons import Icons
 from omadisk.viewport import Viewport
@@ -182,8 +184,15 @@ class MainWindow(QMainWindow):
 			on_action=self._on_mount_action,
 			on_benchmark=self._on_benchmark,
 		)
-		self.details.setMinimumWidth(280)
-		self.details.setMaximumWidth(420)
+		self.details_scroll = QScrollArea()
+		self.details_scroll.setWidget(self.details)
+		self.details_scroll.setWidgetResizable(True)
+		self.details_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+		self.details_scroll.setHorizontalScrollBarPolicy(
+			Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+		)
+		self.details_scroll.setMinimumWidth(280)
+		self.details_scroll.setMaximumWidth(420)
 
 		self.operations = OperationsStrip()
 		self.benchmark: BenchmarkWorker | None = None
@@ -199,7 +208,7 @@ class MainWindow(QMainWindow):
 
 		self.splitter = QSplitter()
 		self.splitter.addWidget(left)
-		self.splitter.addWidget(self.details)
+		self.splitter.addWidget(self.details_scroll)
 		self.splitter.setStretchFactor(0, 3)
 		self.splitter.setStretchFactor(1, 2)
 		self.splitter.setCollapsible(0, False)
@@ -323,7 +332,7 @@ class MainWindow(QMainWindow):
 				return
 
 	def _set_details_visible(self, visible: bool) -> None:
-		self.details.setVisible(visible)
+		self.details_scroll.setVisible(visible)
 		QTimer.singleShot(0, lambda: self._apply_split(visible))
 
 	def _apply_split(self, visible: bool) -> None:
@@ -342,7 +351,7 @@ class MainWindow(QMainWindow):
 			self.splitter.setSizes([width, 0])
 
 	def _toggle_details(self) -> None:
-		self.details_pinned = not self.details.isVisible()
+		self.details_pinned = not self.details_scroll.isVisible()
 		self._set_details_visible(self.details_pinned)
 
 	def resizeEvent(self, event) -> None:
@@ -353,9 +362,18 @@ class MainWindow(QMainWindow):
 		)
 		if self.splitter.orientation() is not orientation:
 			self.splitter.setOrientation(orientation)
+			if viewport.stacked:
+				self.details_scroll.setMinimumWidth(0)
+				self.details_scroll.setMaximumWidth(16777215)
+			else:
+				self.details_scroll.setMinimumWidth(280)
+				self.details_scroll.setMaximumWidth(420)
 			QTimer.singleShot(0, lambda: self._apply_split(True))
 		if self.details_pinned is None:
 			self._set_details_visible(viewport.show_details)
+
+		self.tree.setColumnHidden(2, viewport.stacked)
+		self.tree.setColumnHidden(3, viewport.stacked)
 
 	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
 		if current is None:
