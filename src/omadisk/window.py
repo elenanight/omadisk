@@ -24,12 +24,14 @@ from omadisk.smart import SmartReader
 from omadisk.mounts import MountGuard, MountManager
 from omadisk.watcher import DriveWatcher
 from omadisk.settings import Settings
+from omadisk.benchmark import BenchmarkWorker
 
 class DetailsPane(QWidget):
 
-	def __init__(self, on_action=None) -> None:
+	def __init__(self, on_action=None, on_benchmark=None) -> None:
 		super().__init__()
 		self.on_action = on_action
+		self.on_benchmark = on_benchmark
 		self.guard = MountGuard()
 		self.form = QFormLayout(self)
 		self.title = QLabel("Select a drive or partition")
@@ -131,6 +133,16 @@ class DetailsPane(QWidget):
 			)
 			self.form.addRow("Action", button)
 
+		benchmark = QPushButton("Benchmark")
+		benchmark.setSizePolicy(
+			QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+		)
+		benchmark.setToolTip("Read-only speed test. Nothing is written.")
+		benchmark.clicked.connect(
+			lambda: self.on_benchmark(part) if self.on_benchmark else None
+		)
+		self.form.addRow("", benchmark)
+
 	def _clear(self) -> None:
 		while self.form.rowCount() > 1:
 			row = self.form.takeRow(1)
@@ -166,7 +178,10 @@ class MainWindow(QMainWindow):
 			header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
 		self.tree.currentItemChanged.connect(self._on_select)
 
-		self.details = DetailsPane(on_action=self._on_mount_action)
+		self.details = DetailsPane(
+			on_action=self._on_mount_action,
+			on_benchmark=self._on_benchmark,
+		)
 		self.details.setMinimumWidth(280)
 		self.details.setMaximumWidth(420)
 
@@ -179,6 +194,10 @@ class MainWindow(QMainWindow):
 		self.splitter.setCollapsible(1, False)
 
 		self.operations = OperationsStrip()
+		self.benchmark: BenchmarkWorker | None = None
+		self.operations.pause_clicked.connect(self._toggle_benchmark_pause)
+		self.operations.cancel_clicked.connect(self._cancel_benchmark)
+
 		central = QWidget()
 		central_layout = QVBoxLayout(central)
 		central_layout.setContentsMargins(0, 0, 0, 0)
@@ -193,7 +212,6 @@ class MainWindow(QMainWindow):
 		self.refresh()
 		self.watcher = DriveWatcher(self)
 		self.watcher.changed.connect(self.refresh)
-
 
 		toolbar = self.addToolBar("Main")
 		toolbar.setMovable(False)
@@ -341,3 +359,42 @@ class MainWindow(QMainWindow):
 		result = MountManager().run(part, action)
 		self.refresh()
 		self.status.showMessage(result.message)
+
+	def _on_benchmark(self, part: Partition) -> None:
+		if self.benchmark is not None:
+			self.status.showMessage("A benchmark is already running.")
+			return
+		self.benchmark = BenchmarkWorker(part.name, self)
+		self.benchmark.progress.connect(self.operations.set_progress)
+		self.benchmark.finished_ok.connect(self._benchmark_done)
+		self.benchmark.failed.connect(self._benchmark_done)
+		self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
+		self.benchmark.start()
+
+	def _toggle_benchmark_pause(self) -> None:
+		if self.benchmark is None:
+			return
+		if self.benchmark.paused:
+			self.benchmark.resume()
+			self.operations.set_paused(False)
+		else:
+			self.benchmark.pause()
+			self.operations.set_paused(True)
+
+	def _cancel_benchmark(self) -> None:
+		if self.benchmark is not None:
+			self.benchmark.cancel()
+
+	def _benchmark_done(self, message: str) -> None:
+		self.operations.show_result(message)
+		self.status.showMessage(message)
+		if self.benchmark is not None:
+			self.benchmark.wait()
+			self.benchmark.deleteLater()
+			self.benchmark = None
+		if "cancelled" in message:
+			QTimer.singleShot(4000, self._idle_if_no_job)
+
+	def _idle_if_no_job(self) -> None:
+		if self.benchmark is None:
+			self.operations.show_idle()
