@@ -17,7 +17,7 @@ class Theme:
     light_foreground: str = "#c0caf5"
 
     @classmethod
-    def load(cls) -> "Theme":
+    def load(cls) -> Theme:
         path = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
         try:
             data = tomllib.loads(path.read_text())

@@ -5,37 +5,36 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Partition:
-	name: str
-	size: str
-	fstype: str | None
-	mountpoint: str | None
-	path: str | None = None
-	free: str | None = None
-	used_percent: str | None = None
-	label: str | None = None
-	uuid: str | None = None
-	mountpoints: list[str] = field(default_factory=list)
-	children: list["Partition"] = field(default_factory=list)
+    name: str
+    size: str
+    fstype: str | None
+    mountpoint: str | None
+    path: str | None = None
+    free: str | None = None
+    used_percent: str | None = None
+    label: str | None = None
+    uuid: str | None = None
+    mountpoints: list[str] = field(default_factory=list)
+    children: list[Partition] = field(default_factory=list)
 
 
 @dataclass
 class Drive:
-	name: str
-	model: str | None
-	size: str
-	transport: str | None = None
-	serial: str | None = None
-	removable: bool = False
-	rotational: bool = False
-	partitions: list[Partition] = field(default_factory=list)
+    name: str
+    model: str | None
+    size: str
+    transport: str | None = None
+    serial: str | None = None
+    removable: bool = False
+    rotational: bool = False
+    partitions: list[Partition] = field(default_factory=list)
 
-	@property
-	def kind(self) -> str:
-		return "HDD" if self.rotational else "SSD"
+    @property
+    def kind(self) -> str:
+        return "HDD" if self.rotational else "SSD"
 
 
 class DriveReader:
-
     def read(self) -> list[Drive]:
         result = subprocess.run(
             [
@@ -56,14 +55,14 @@ class DriveReader:
             if device["name"].startswith("zram"):
                 continue
             drive = Drive(
-				name=device["name"],
-				model=device.get("model"),
-				size=device["size"],
-				transport=device.get("tran"),
-				serial=device.get("serial"),
-				removable=bool(device.get("rm")),
-				rotational=bool(device.get("rota")),
-			)
+                name=device["name"],
+                model=device.get("model"),
+                size=device["size"],
+                transport=device.get("tran"),
+                serial=device.get("serial"),
+                removable=bool(device.get("rm")),
+                rotational=bool(device.get("rota")),
+            )
             for child in device.get("children", []):
                 drive.partitions.append(self._partition(child))
             drives.append(drive)

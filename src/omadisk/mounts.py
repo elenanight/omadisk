@@ -1,125 +1,130 @@
 import subprocess
 from dataclasses import dataclass
+from typing import ClassVar
+
 from omadisk.drives import Partition
 
 
 class MountGuard:
-	"""Decides whether a partition may mount or unmount, in plain words."""
+    """Decides whether a partition may mount or unmount, in plain words."""
 
-	SYSTEM_MOUNTPOINTS = {"/", "/boot", "/boot/efi"}
+    SYSTEM_MOUNTPOINTS: ClassVar[frozenset[str]] = frozenset(
+        {"/", "/boot", "/boot/efi"}
+    )
 
-	def __init__(self, fstab_path: str = "/etc/fstab") -> None:
-		self.fstab = self._read_fstab(fstab_path)
+    def __init__(self, fstab_path: str = "/etc/fstab") -> None:
+        self.fstab = self._read_fstab(fstab_path)
 
-	def _read_fstab(self, path: str) -> dict[str, str]:
-		entries: dict[str, str] = {}
-		try:
-			with open(path) as handle:
-				for line in handle:
-					fields = line.split()
-					if len(fields) < 2 or line.lstrip().startswith("#"):
-						continue
-					source, mountpoint = fields[0], fields[1]
-					if source.startswith("UUID="):
-						entries[source.removeprefix("UUID=")] = mountpoint
-					elif source.startswith("/dev/"):
-						entries[source.removeprefix("/dev/")] = mountpoint
-		except OSError:
-			pass
-		return entries
+    def _read_fstab(self, path: str) -> dict[str, str]:
+        entries: dict[str, str] = {}
+        try:
+            with open(path) as handle:
+                for line in handle:
+                    fields = line.split()
+                    if len(fields) < 2 or line.lstrip().startswith("#"):
+                        continue
+                    source, mountpoint = fields[0], fields[1]
+                    if source.startswith("UUID="):
+                        entries[source.removeprefix("UUID=")] = mountpoint
+                    elif source.startswith("/dev/"):
+                        entries[source.removeprefix("/dev/")] = mountpoint
+        except OSError:
+            pass
+        return entries
 
-	def _fstab_mountpoint(self, part: Partition) -> str | None:
-		if part.uuid and part.uuid in self.fstab:
-			return self.fstab[part.uuid]
-		return self.fstab.get(part.name)
+    def _fstab_mountpoint(self, part: Partition) -> str | None:
+        if part.uuid and part.uuid in self.fstab:
+            return self.fstab[part.uuid]
+        return self.fstab.get(part.name)
 
-	def unmount_refusal(self, part: Partition) -> str | None:
-		if part.mountpoint is None:
-			return "This partition is not mounted."
-		mountpoints = part.mountpoints or [part.mountpoint]
-		for mountpoint in mountpoints:
-			if mountpoint in self.SYSTEM_MOUNTPOINTS:
-				return (
-					f"{mountpoint} is part of the running system. "
-					"It cannot unmount while Omarchy is running."
-				)
-		fstab_mount = self._fstab_mountpoint(part)
-		if fstab_mount is not None:
-			return (
-				f"This mount is managed by fstab at {fstab_mount}. "
-				"omadisk will not unmount it until it can put it back "
-				"exactly there."
-			)
-		return None
+    def unmount_refusal(self, part: Partition) -> str | None:
+        if part.mountpoint is None:
+            return "This partition is not mounted."
+        mountpoints = part.mountpoints or [part.mountpoint]
+        for mountpoint in mountpoints:
+            if mountpoint in self.SYSTEM_MOUNTPOINTS:
+                return (
+                    f"{mountpoint} is part of the running system. "
+                    "It cannot unmount while Omarchy is running."
+                )
+        fstab_mount = self._fstab_mountpoint(part)
+        if fstab_mount is not None:
+            return (
+                f"This mount is managed by fstab at {fstab_mount}. "
+                "omadisk will not unmount it until it can put it back "
+                "exactly there."
+            )
+        return None
 
-	def mount_refusal(self, part: Partition) -> str | None:
-		if part.mountpoint is not None:
-			return f"Already mounted at {part.mountpoint}."
-		if part.fstype == "crypto_LUKS":
-			return "This is an encrypted volume. Unlock it first, then mount."
-		if part.fstype in (None, "swap"):
-			return "There is no filesystem here to mount."
-		fstab_mount = self._fstab_mountpoint(part)
-		if fstab_mount is not None:
-			return (
-				f"fstab expects this at {fstab_mount}. Mounting through "
-				"omadisk would land it somewhere else, so it is left alone."
-			)
-		return None
+    def mount_refusal(self, part: Partition) -> str | None:
+        if part.mountpoint is not None:
+            return f"Already mounted at {part.mountpoint}."
+        if part.fstype == "crypto_LUKS":
+            return "This is an encrypted volume. Unlock it first, then mount."
+        if part.fstype in (None, "swap"):
+            return "There is no filesystem here to mount."
+        fstab_mount = self._fstab_mountpoint(part)
+        if fstab_mount is not None:
+            return (
+                f"fstab expects this at {fstab_mount}. Mounting through "
+                "omadisk would land it somewhere else, so it is left alone."
+            )
+        return None
 
-	def lock_refusal(self, part: Partition) -> str | None:
-		if part.fstype != "crypto_LUKS":
-			return "This partition is not encrypted."
-		if not part.children:
-			return "Already locked."
-		for child in part.children:
-			mountpoints = child.mountpoints or (
-				[child.mountpoint] if child.mountpoint else []
-			)
-			if any(m in self.SYSTEM_MOUNTPOINTS for m in mountpoints):
-				return (
-					"The unlocked volume holds the running system. "
-					"It cannot lock while Omarchy is running."
-				)
-			if mountpoints:
-				return (
-					f"The unlocked volume is mounted at {mountpoints[0]}. "
-					"Unmount it before locking."
-				)
-		return None
+    def lock_refusal(self, part: Partition) -> str | None:
+        if part.fstype != "crypto_LUKS":
+            return "This partition is not encrypted."
+        if not part.children:
+            return "Already locked."
+        for child in part.children:
+            mountpoints = child.mountpoints or (
+                [child.mountpoint] if child.mountpoint else []
+            )
+            if any(m in self.SYSTEM_MOUNTPOINTS for m in mountpoints):
+                return (
+                    "The unlocked volume holds the running system. "
+                    "It cannot lock while Omarchy is running."
+                )
+            if mountpoints:
+                return (
+                    f"The unlocked volume is mounted at {mountpoints[0]}. "
+                    "Unmount it before locking."
+                )
+        return None
 
 
 @dataclass
 class MountResult:
-	ok: bool
-	message: str
+    ok: bool
+    message: str
 
 
 class MountManager:
-	"""Runs mount/unmount through udisks2 and translates its answers."""
+    """Runs mount/unmount through udisks2 and translates its answers."""
 
-	def run(self, part: Partition, action: str) -> MountResult:
-		result = subprocess.run(
-			["udisksctl", action, "-b", f"/dev/{part.name}", "--no-user-interaction"],
-			capture_output=True,
-			text=True,
-		)
-		if result.returncode == 0:
-			verb = "Mounted" if action == "mount" else "Unmounted"
-			return MountResult(True, f"{verb} /dev/{part.name}.")
-		return MountResult(False, self._translate(result.stderr))
+    def run(self, part: Partition, action: str) -> MountResult:
+        result = subprocess.run(
+            ["udisksctl", action, "-b", f"/dev/{part.name}", "--no-user-interaction"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            verb = "Mounted" if action == "mount" else "Unmounted"
+            return MountResult(True, f"{verb} /dev/{part.name}.")
+        return MountResult(False, self._translate(result.stderr))
 
-	def _translate(self, stderr: str) -> str:
-		text = stderr.strip()
-		if "DeviceBusy" in text or "target is busy" in text:
-			return (
-				"Something is still using this partition — "
-				"open files or a running program. Close them and try again."
-			)
-		if "NotAuthorized" in text or "authentication" in text.lower():
-			return "This needs administrator approval, which omadisk cannot give yet."
-		if "AlreadyMounted" in text:
-			return "This partition is already mounted."
-		if "NotMounted" in text:
-			return "This partition is not mounted."
-		return text or "udisks2 refused, without saying why."
+    def _translate(self, stderr: str) -> str:
+        text = stderr.strip()
+        if "DeviceBusy" in text or "target is busy" in text:
+            return (
+                "Something is still using this partition — "
+                "open files or a running program. Close them and try again."
+            )
+        if "NotAuthorized" in text or "authentication" in text.lower():
+            return "This needs administrator approval, which omadisk cannot give yet."
+        if "AlreadyMounted" in text:
+            return "This partition is already mounted."
+        if "NotMounted" in text:
+            return "This partition is not mounted."
+        return text or "udisks2 refused, without saying why."

@@ -1,4 +1,5 @@
 import getpass
+
 import pytest
 
 from omadisk.drives import Partition
@@ -6,110 +7,110 @@ from omadisk.mounts import MountGuard
 
 
 class PartitionFactory:
-	"""Builds fake partitions for tests, one sensible default at a time."""
+    """Builds fake partitions for tests, one sensible default at a time."""
 
-	@staticmethod
-	def make(**overrides) -> Partition:
-		values = dict(
-			name="sdb1",
-			size="57.7G",
-			fstype="exfat",
-			mountpoint=None,
-		)
-		values.update(overrides)
-		return Partition(**values)
+    @staticmethod
+    def make(**overrides) -> Partition:
+        values = {
+            "name": "sdb1",
+            "size": "57.7G",
+            "fstype": "exfat",
+            "mountpoint": None,
+        }
+        values.update(overrides)
+        return Partition(**values)
 
-	@staticmethod
-	def removable_mount(label: str) -> str:
-		return f"/run/media/{getpass.getuser()}/{label}"
+    @staticmethod
+    def removable_mount(label: str) -> str:
+        return f"/run/media/{getpass.getuser()}/{label}"
 
 
 class TestMountGuard:
-	@pytest.fixture
-	def guard(self, tmp_path) -> MountGuard:
-		fstab = tmp_path / "fstab"
-		fstab.write_text(
-			"UUID=games-uuid  /mnt/games  ext4  defaults  0  2\n" "# a comment line\n"
-		)
-		return MountGuard(fstab_path=str(fstab))
+    @pytest.fixture
+    def guard(self, tmp_path) -> MountGuard:
+        fstab = tmp_path / "fstab"
+        fstab.write_text(
+            "UUID=games-uuid  /mnt/games  ext4  defaults  0  2\n# a comment line\n"
+        )
+        return MountGuard(fstab_path=str(fstab))
 
-	def test_boot_cannot_unmount(self, guard):
-		part = PartitionFactory.make(
-			name="nvme0n1p1", fstype="vfat", mountpoint="/boot"
-		)
-		assert "running system" in guard.unmount_refusal(part)
+    def test_boot_cannot_unmount(self, guard):
+        part = PartitionFactory.make(
+            name="nvme0n1p1", fstype="vfat", mountpoint="/boot"
+        )
+        assert "running system" in guard.unmount_refusal(part)
 
-	def test_fstab_mount_is_left_alone(self, guard):
-		part = PartitionFactory.make(
-			name="sda1",
-			fstype="ext4",
-			mountpoint="/mnt/games",
-			uuid="games-uuid",
-		)
-		assert "fstab" in guard.unmount_refusal(part)
+    def test_fstab_mount_is_left_alone(self, guard):
+        part = PartitionFactory.make(
+            name="sda1",
+            fstype="ext4",
+            mountpoint="/mnt/games",
+            uuid="games-uuid",
+        )
+        assert "fstab" in guard.unmount_refusal(part)
 
-	def test_backup_luks_must_unlock_first(self, guard):
-		part = PartitionFactory.make(name="sdc1", label="Backup", fstype="crypto_LUKS")
-		assert "Unlock it first" in guard.mount_refusal(part)
+    def test_backup_luks_must_unlock_first(self, guard):
+        part = PartitionFactory.make(name="sdc1", label="Backup", fstype="crypto_LUKS")
+        assert "Unlock it first" in guard.mount_refusal(part)
 
-	def test_already_mounted_cannot_mount(self, guard):
-		part = PartitionFactory.make(
-			label="Backups",
-			mountpoint=PartitionFactory.removable_mount("Backups"),
-		)
-		assert "Already mounted" in guard.mount_refusal(part)
+    def test_already_mounted_cannot_mount(self, guard):
+        part = PartitionFactory.make(
+            label="Backups",
+            mountpoint=PartitionFactory.removable_mount("Backups"),
+        )
+        assert "Already mounted" in guard.mount_refusal(part)
 
-	def test_plain_partition_may_mount(self, guard):
-		part = PartitionFactory.make(label="Backups")
-		assert guard.mount_refusal(part) is None
+    def test_plain_partition_may_mount(self, guard):
+        part = PartitionFactory.make(label="Backups")
+        assert guard.mount_refusal(part) is None
 
-	def test_plain_partition_may_unmount(self, guard):
-		part = PartitionFactory.make(
-			label="Backups",
-			mountpoint=PartitionFactory.removable_mount("Backups"),
-		)
-		assert guard.unmount_refusal(part) is None
+    def test_plain_partition_may_unmount(self, guard):
+        part = PartitionFactory.make(
+            label="Backups",
+            mountpoint=PartitionFactory.removable_mount("Backups"),
+        )
+        assert guard.unmount_refusal(part) is None
 
-	def test_swap_has_nothing_to_mount(self, guard):
-		part = PartitionFactory.make(fstype="swap")
-		assert "no filesystem" in guard.mount_refusal(part)
+    def test_swap_has_nothing_to_mount(self, guard):
+        part = PartitionFactory.make(fstype="swap")
+        assert "no filesystem" in guard.mount_refusal(part)
 
-	def test_root_volume_cannot_unmount(self, guard):
-		part = PartitionFactory.make(
-			name="root",
-			fstype="btrfs",
-			mountpoint="/run/omarchy-boot/top",
-			mountpoints=["/run/omarchy-boot/top", "/home", "/"],
-		)
-		assert "running system" in guard.unmount_refusal(part)
+    def test_root_volume_cannot_unmount(self, guard):
+        part = PartitionFactory.make(
+            name="root",
+            fstype="btrfs",
+            mountpoint="/run/omarchy-boot/top",
+            mountpoints=["/run/omarchy-boot/top", "/home", "/"],
+        )
+        assert "running system" in guard.unmount_refusal(part)
 
-	def test_locked_backup_cannot_lock_again(self, guard):
-		part = PartitionFactory.make(
-			name="sdc1", label="Backup", fstype="crypto_LUKS"
-		)
-		assert "Already locked" in guard.lock_refusal(part)
+    def test_locked_backup_cannot_lock_again(self, guard):
+        part = PartitionFactory.make(name="sdc1", label="Backup", fstype="crypto_LUKS")
+        assert "Already locked" in guard.lock_refusal(part)
 
-	def test_system_volume_cannot_lock(self, guard):
-		root = PartitionFactory.make(
-			name="root",
-			fstype="btrfs",
-			mountpoint="/",
-			mountpoints=["/"],
-		)
-		part = PartitionFactory.make(
-			name="nvme0n1p2", fstype="crypto_LUKS", children=[root]
-		)
-		assert "running system" in guard.lock_refusal(part)
+    def test_system_volume_cannot_lock(self, guard):
+        root = PartitionFactory.make(
+            name="root",
+            fstype="btrfs",
+            mountpoint="/",
+            mountpoints=["/"],
+        )
+        part = PartitionFactory.make(
+            name="nvme0n1p2", fstype="crypto_LUKS", children=[root]
+        )
+        assert "running system" in guard.lock_refusal(part)
 
-	def test_mounted_backup_cannot_lock(self, guard):
-		volume = PartitionFactory.make(
-			name="backups",
-			fstype="ext4",
-			mountpoint=PartitionFactory.removable_mount("Backups"),
-			mountpoints=[PartitionFactory.removable_mount("Backups")],
-		)
-		part = PartitionFactory.make(
-			name="sdc1", label="Backup", fstype="crypto_LUKS",
-			children=[volume],
-		)
-		assert "Unmount it before locking" in guard.lock_refusal(part)
+    def test_mounted_backup_cannot_lock(self, guard):
+        volume = PartitionFactory.make(
+            name="backups",
+            fstype="ext4",
+            mountpoint=PartitionFactory.removable_mount("Backups"),
+            mountpoints=[PartitionFactory.removable_mount("Backups")],
+        )
+        part = PartitionFactory.make(
+            name="sdc1",
+            label="Backup",
+            fstype="crypto_LUKS",
+            children=[volume],
+        )
+        assert "Unmount it before locking" in guard.lock_refusal(part)

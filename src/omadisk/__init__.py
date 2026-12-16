@@ -1,9 +1,10 @@
 import sys
 
 from PySide6.QtWidgets import QApplication
+
 from omadisk.cli import TestCommand
-from omadisk.window import MainWindow
 from omadisk.theme import Theme
+from omadisk.window import MainWindow
 
 
 def main() -> None:

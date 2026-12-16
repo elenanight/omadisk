@@ -1,9 +1,8 @@
 import subprocess
 import sys
 import webbrowser
-from pathlib import Path
 from dataclasses import asdict
-from string import Template
+from pathlib import Path
 
 from omadisk.theme import Theme
 
@@ -23,28 +22,29 @@ class ReportTheme:
 
 
 class TestCommand:
-	"""Runs the test suite and opens the HTML report."""
+    """Runs the test suite and opens the HTML report."""
 
-	@staticmethod
-	def run() -> int:
-		report = Path.cwd() / "results.html"
-		style = Path.cwd() / "results-theme.css"
-		style.write_text(ReportTheme.stylesheet(Theme.load()))
-		result = subprocess.run(
-			[
-				sys.executable,
-				"-m",
-				"pytest",
-				f"--html={report}",
-				"--self-contained-html",
-				f"--css={style}",
-			]
-		)
-		if report.exists():
-			webbrowser.open(report.as_uri())
-		else:
-			print(
-				"No report written. Is pytest installed? " "Try: uv sync --dev",
-				file=sys.stderr,
-			)
-		return result.returncode
+    @staticmethod
+    def run() -> int:
+        report = Path.cwd() / "results.html"
+        style = Path.cwd() / "results-theme.css"
+        style.write_text(ReportTheme.stylesheet(Theme.load()))
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                f"--html={report}",
+                "--self-contained-html",
+                f"--css={style}",
+            ],
+            check=False,
+        )
+        if report.exists():
+            webbrowser.open(report.as_uri())
+        else:
+            print(
+                "No report written. Is pytest installed? Try: uv sync --dev",
+                file=sys.stderr,
+            )
+        return result.returncode

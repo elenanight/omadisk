@@ -14,12 +14,12 @@ class Settings:
         return Path.home() / ".config" / "omadisk" / "settings.toml"
 
     @classmethod
-    def load(cls, path: Path | None = None) -> "Settings":
+    def load(cls, path: Path | None = None) -> Settings:
         path = path or cls.default_path()
         try:
             with open(path, "rb") as handle:
                 data = tomllib.load(handle)
-        except (OSError, tomllib.TOMLDecodeError):
+        except OSError, tomllib.TOMLDecodeError:
             return cls()
         return cls(use_fahrenheit=bool(data.get("use_fahrenheit", False)))
 

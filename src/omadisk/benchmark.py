@@ -1,7 +1,8 @@
-import os, re
+import mmap
+import os
+import re
 import threading
 import time
-import mmap
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
@@ -76,10 +77,10 @@ class BenchmarkWorker(QThread):
                 remaining = (self.SAMPLE_BYTES - done) / rate if rate else 0
                 percent = done * 100 // self.SAMPLE_BYTES
                 self.progress.emit(
-					percent,
-					f"{percent}% · {rate / 1_000_000:.0f} MB/s · "
-					f"{elapsed:.0f}s elapsed · {remaining:.0f}s left",
-				)
+                    percent,
+                    f"{percent}% · {rate / 1_000_000:.0f} MB/s · "
+                    f"{elapsed:.0f}s elapsed · {remaining:.0f}s left",
+                )
         except OSError as error:
             self.failed.emit(f"Benchmark failed: {error}")
             return
@@ -98,8 +99,8 @@ class BenchmarkWorker(QThread):
         real = os.path.realpath(self.device_path)
         name = os.path.basename(real)
         encoded = re.sub(
-			r"[^A-Za-z0-9]",
-			lambda match: f"_{ord(match.group()):02x}",
-			name,
-		)
+            r"[^A-Za-z0-9]",
+            lambda match: f"_{ord(match.group()):02x}",
+            name,
+        )
         return f"/org/freedesktop/UDisks2/block_devices/{encoded}"
