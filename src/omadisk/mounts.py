@@ -36,11 +36,13 @@ class MountGuard:
 	def unmount_refusal(self, part: Partition) -> str | None:
 		if part.mountpoint is None:
 			return "This partition is not mounted."
-		if part.mountpoint in self.SYSTEM_MOUNTPOINTS:
-			return (
-				f"{part.mountpoint} is part of the running system. "
-				"It cannot unmount while Omarchy is running."
-			)
+		mountpoints = part.mountpoints or [part.mountpoint]
+		for mountpoint in mountpoints:
+			if mountpoint in self.SYSTEM_MOUNTPOINTS:
+				return (
+					f"{mountpoint} is part of the running system. "
+					"It cannot unmount while Omarchy is running."
+				)
 		fstab_mount = self._fstab_mountpoint(part)
 		if fstab_mount is not None:
 			return (

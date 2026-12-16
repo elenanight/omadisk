@@ -73,3 +73,12 @@ class TestMountGuard:
 	def test_swap_has_nothing_to_mount(self, guard):
 		part = PartitionFactory.make(fstype="swap")
 		assert "no filesystem" in guard.mount_refusal(part)
+
+	def test_root_volume_cannot_unmount(self, guard):
+		part = PartitionFactory.make(
+			name="root",
+			fstype="btrfs",
+			mountpoint="/run/omarchy-boot/top",
+			mountpoints=["/run/omarchy-boot/top", "/home", "/"],
+		)
+		assert "running system" in guard.unmount_refusal(part)
