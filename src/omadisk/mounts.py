@@ -67,6 +67,27 @@ class MountGuard:
 			)
 		return None
 
+	def lock_refusal(self, part: Partition) -> str | None:
+		if part.fstype != "crypto_LUKS":
+			return "This partition is not encrypted."
+		if not part.children:
+			return "Already locked."
+		for child in part.children:
+			mountpoints = child.mountpoints or (
+				[child.mountpoint] if child.mountpoint else []
+			)
+			if any(m in self.SYSTEM_MOUNTPOINTS for m in mountpoints):
+				return (
+					"The unlocked volume holds the running system. "
+					"It cannot lock while Omarchy is running."
+				)
+			if mountpoints:
+				return (
+					f"The unlocked volume is mounted at {mountpoints[0]}. "
+					"Unmount it before locking."
+				)
+		return None
+
 
 @dataclass
 class MountResult:

@@ -82,3 +82,34 @@ class TestMountGuard:
 			mountpoints=["/run/omarchy-boot/top", "/home", "/"],
 		)
 		assert "running system" in guard.unmount_refusal(part)
+
+	def test_locked_backup_cannot_lock_again(self, guard):
+		part = PartitionFactory.make(
+			name="sdc1", label="Backup", fstype="crypto_LUKS"
+		)
+		assert "Already locked" in guard.lock_refusal(part)
+
+	def test_system_volume_cannot_lock(self, guard):
+		root = PartitionFactory.make(
+			name="root",
+			fstype="btrfs",
+			mountpoint="/",
+			mountpoints=["/"],
+		)
+		part = PartitionFactory.make(
+			name="nvme0n1p2", fstype="crypto_LUKS", children=[root]
+		)
+		assert "running system" in guard.lock_refusal(part)
+
+	def test_mounted_backup_cannot_lock(self, guard):
+		volume = PartitionFactory.make(
+			name="backups",
+			fstype="ext4",
+			mountpoint=PartitionFactory.removable_mount("Backups"),
+			mountpoints=[PartitionFactory.removable_mount("Backups")],
+		)
+		part = PartitionFactory.make(
+			name="sdc1", label="Backup", fstype="crypto_LUKS",
+			children=[volume],
+		)
+		assert "Unmount it before locking" in guard.lock_refusal(part)
