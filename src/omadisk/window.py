@@ -22,7 +22,7 @@ from omadisk.viewport import Viewport
 from omadisk.operations import OperationsStrip
 from omadisk.smart import SmartReader
 from omadisk.mounts import MountGuard, MountManager
-
+from omadisk.watcher import DriveWatcher
 
 class DetailsPane(QWidget):
 
@@ -86,6 +86,8 @@ class DetailsPane(QWidget):
 				self.form.addRow(
 					"Power-on hours", QLabel(f"{health.power_on_hours:,}")
 				)
+		else:
+			self.form.addRow("SMART", QLabel("Not reported by this drive"))
 
 	def show_partition(self, part: Partition) -> None:
 		self._clear()
@@ -186,6 +188,9 @@ class MainWindow(QMainWindow):
 		self.splitter.setSizes([width * 3 // 4, width // 4])
 
 		self.refresh()
+		self.watcher = DriveWatcher(self)
+		self.watcher.changed.connect(self.refresh)
+
 
 		toolbar = self.addToolBar("Main")
 		toolbar.setMovable(False)
