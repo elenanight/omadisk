@@ -63,6 +63,8 @@ span.retried, .retried .col-result { color: var(--dark_foreground); }
 	color: var(--foreground);
 }
 .logwrapper {
+	display: flex;
+	flex-direction: column;
 	margin: 0;
 	padding: 0;
 	border: none;
@@ -71,10 +73,12 @@ span.retried, .retried .col-result { color: var(--dark_foreground); }
 	overflow-y: visible;
 }
 .logwrapper .log {
+	order: 1;
 	position: static;
 	top: auto;
 	height: auto;
 	min-height: 0;
+	margin: 0;
 	padding: 0.75rem 1rem;
 	white-space: pre-wrap;
 	background-color: var(--background) !important;
@@ -83,24 +87,33 @@ span.retried, .retried .col-result { color: var(--dark_foreground); }
 	line-height: 1.5;
 	overflow-x: auto;
 }
+#results-table .extras-row:hover td {
+	background-color: var(--background);
+}
 .log *, textarea, pre, code {
 	background-color: var(--background) !important;
 	color: var(--light_foreground) !important;
 	border-color: var(--muted);
 }
-button.logexpander, .logwrapper .logexpander {
+.media, .media-container {
+	background-color: var(--dark_background);
+	color: var(--foreground);
+}
+
+.logwrapper .logexpander {
+	order: 2;
+	align-self: flex-end;
+	position: static;
+	margin: 0.5rem;
 	background-color: var(--accent) !important;
 	color: var(--background) !important;
 	border: 1px solid var(--accent);
 	border-radius: 4px;
 	padding: 2px 10px;
+	cursor: pointer;
 }
-button.logexpander:hover, .logwrapper .logexpander:hover {
+.logwrapper .logexpander:hover {
 	background-color: var(--lighter_background) !important;
 	color: var(--accent) !important;
 	border-color: var(--accent);
-}
-.media, .media-container {
-	background-color: var(--dark_background);
-	color: var(--foreground);
 }
