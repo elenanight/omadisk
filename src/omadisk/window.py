@@ -23,6 +23,7 @@ from omadisk.operations import OperationsStrip
 from omadisk.smart import SmartReader
 from omadisk.mounts import MountGuard, MountManager
 from omadisk.watcher import DriveWatcher
+from omadisk.settings import Settings
 
 class DetailsPane(QWidget):
 
@@ -32,7 +33,8 @@ class DetailsPane(QWidget):
 		self.guard = MountGuard()
 		self.form = QFormLayout(self)
 		self.title = QLabel("Select a drive or partition")
-		self.use_fahrenheit = False
+		self.settings = Settings.load()
+
 		title_font = self.title.font()
 		title_font.setPointSize(15)
 		title_font.setBold(True)
@@ -67,7 +69,7 @@ class DetailsPane(QWidget):
 				temp_button.setToolTip("Click to toggle °C / °F")
 
 				def render_temp() -> None:
-					if self.use_fahrenheit:
+					if self.settings.use_fahrenheit:
 						value = health.temperature_c * 9 / 5 + 32
 						temp_button.setText(f"{Icons.TEMP} {value:.0f}°F")
 					else:
@@ -76,7 +78,8 @@ class DetailsPane(QWidget):
 						)
 
 				def toggle_temp() -> None:
-					self.use_fahrenheit = not self.use_fahrenheit
+					self.settings.use_fahrenheit = not self.settings.use_fahrenheit
+					self.settings.save()
 					render_temp()
 
 				render_temp()
