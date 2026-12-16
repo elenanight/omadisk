@@ -12,3 +12,4 @@ wheels/
 # Pytest
 .pytest_cache/
 results.html
+results-theme.css
