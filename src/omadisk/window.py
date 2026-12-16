@@ -156,103 +156,103 @@ class DetailsPane(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle(f"omadisk {version('omadisk')}")
+	def __init__(self) -> None:
+		super().__init__()
+		self.setWindowTitle(f"omadisk {version('omadisk')}")
 
-        self.resize(1100, 640)
-        self.setMinimumSize(820, 480)
+		self.resize(1100, 640)
+		self.setMinimumSize(820, 480)
 
-        self.details_pinned: bool | None = None
+		self.details_pinned: bool | None = None
 
-        self.status = self.statusBar()
+		self.status = self.statusBar()
 
-        self.tree = QTreeWidget()
-        self.tree.setMinimumWidth(520)
-        self.tree.setHeaderLabels(
+		self.tree = QTreeWidget()
+		self.tree.setMinimumWidth(520)
+		self.tree.setHeaderLabels(
 			["Device", "Size", "Free", "Filesystem", "Mounted at"]
 		)
-        header = self.tree.header()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in range(1, 5):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
-        self.tree.currentItemChanged.connect(self._on_select)
+		header = self.tree.header()
+		header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+		for column in range(1, 5):
+			header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+		self.tree.currentItemChanged.connect(self._on_select)
 
-        self.details = DetailsPane(
+		self.details = DetailsPane(
 			on_action=self._on_mount_action,
 			on_benchmark=self._on_benchmark,
 		)
-        self.details.setMinimumWidth(280)
-        self.details.setMaximumWidth(420)
+		self.details.setMinimumWidth(280)
+		self.details.setMaximumWidth(420)
 
-        self.splitter = QSplitter()
-        self.splitter.addWidget(self.tree)
-        self.splitter.addWidget(self.details)
-        self.splitter.setStretchFactor(0, 3)
-        self.splitter.setStretchFactor(1, 2)
-        self.splitter.setCollapsible(0, False)
-        self.splitter.setCollapsible(1, False)
+		self.operations = OperationsStrip()
+		self.benchmark: BenchmarkWorker | None = None
+		self.operations.pause_clicked.connect(self._toggle_benchmark_pause)
+		self.operations.cancel_clicked.connect(self._cancel_benchmark)
 
-        self.operations = OperationsStrip()
-        self.benchmark: BenchmarkWorker | None = None
-        self.operations.pause_clicked.connect(self._toggle_benchmark_pause)
-        self.operations.cancel_clicked.connect(self._cancel_benchmark)
+		left = QWidget()
+		left_layout = QVBoxLayout(left)
+		left_layout.setContentsMargins(0, 0, 0, 0)
+		left_layout.setSpacing(0)
+		left_layout.addWidget(self.tree, 1)
+		left_layout.addWidget(self.operations, 0)
 
-        central = QWidget()
-        central_layout = QVBoxLayout(central)
-        central_layout.setContentsMargins(0, 0, 0, 0)
-        central_layout.setSpacing(0)
-        central_layout.addWidget(self.splitter, 1)
-        central_layout.addWidget(self.operations, 0)
-        self.setCentralWidget(central)
+		self.splitter = QSplitter()
+		self.splitter.addWidget(left)
+		self.splitter.addWidget(self.details)
+		self.splitter.setStretchFactor(0, 3)
+		self.splitter.setStretchFactor(1, 2)
+		self.splitter.setCollapsible(0, False)
+		self.splitter.setCollapsible(1, False)
+		self.setCentralWidget(self.splitter)
 
-        width = self.width()
-        self.splitter.setSizes([width * 3 // 4, width // 4])
+		width = self.width()
+		self.splitter.setSizes([width * 3 // 4, width // 4])
 
-        self.refresh()
-        self.watcher = DriveWatcher(self)
-        self.watcher.changed.connect(self.refresh)
+		self.refresh()
+		self.watcher = DriveWatcher(self)
+		self.watcher.changed.connect(self.refresh)
 
-        toolbar = self.addToolBar("Main")
-        toolbar.setMovable(False)
+		toolbar = self.addToolBar("Main")
+		toolbar.setMovable(False)
 
-        refresh_action = QAction("Refresh", self)
-        refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
-        refresh_action.triggered.connect(self.refresh)
+		refresh_action = QAction("Refresh", self)
+		refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
+		refresh_action.triggered.connect(self.refresh)
 
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+		spacer = QWidget()
+		spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
-        title_label = QLabel(f"omadisk {version('omadisk')}")
-        title_font = title_label.font()
-        title_font.setBold(True)
-        title_label.setFont(title_font)
-        toolbar.addWidget(title_label)
+		title_label = QLabel(f"omadisk {version('omadisk')}")
+		title_font = title_label.font()
+		title_font.setBold(True)
+		title_label.setFont(title_font)
+		toolbar.addWidget(title_label)
 
-        toolbar.addWidget(spacer)
-        toolbar.addAction(refresh_action)
-        self.addAction(refresh_action)
+		toolbar.addWidget(spacer)
+		toolbar.addAction(refresh_action)
+		self.addAction(refresh_action)
 
-        toggle_details = QAction("Toggle Details", self)
-        toggle_details.setShortcut("Alt+D")
-        toggle_details.triggered.connect(self._toggle_details)
-        self.addAction(toggle_details)
+		toggle_details = QAction("Toggle Details", self)
+		toggle_details.setShortcut("Alt+D")
+		toggle_details.triggered.connect(self._toggle_details)
+		self.addAction(toggle_details)
 
-        toggle_ops = QAction("Toggle Operations", self)
-        toggle_ops.setShortcut("Alt+O")
-        toggle_ops.triggered.connect(
+		toggle_ops = QAction("Toggle Operations", self)
+		toggle_ops.setShortcut("Alt+O")
+		toggle_ops.triggered.connect(
 			lambda: self.operations.setVisible(not self.operations.isVisible())
 		)
-        self.addAction(toggle_ops)
+		self.addAction(toggle_ops)
 
-    def refresh(self) -> None:
-        selected = self._selected_name()
-        self.details.clear()
-        self.tree.clear()
-        drives = DriveReader().read()
-        for drive in drives:
-            label = drive.model or drive.name
-            top = QTreeWidgetItem(
+	def refresh(self) -> None:
+		selected = self._selected_name()
+		self.details.clear()
+		self.tree.clear()
+		drives = DriveReader().read()
+		for drive in drives:
+			label = drive.model or drive.name
+			top = QTreeWidgetItem(
 				[
 					f"{Icons.for_drive(drive)}  {label}  (/dev/{drive.name})",
 					drive.size,
@@ -261,32 +261,32 @@ class MainWindow(QMainWindow):
 					"",
 				]
 			)
-            top.setData(0, Qt.ItemDataRole.UserRole, drive)
-            for part in drive.partitions:
-                self._add_partition(top, part)
-            self.tree.addTopLevelItem(top)
-            top.setExpanded(True)
-        self.tree.resizeColumnToContents(0)
+			top.setData(0, Qt.ItemDataRole.UserRole, drive)
+			for part in drive.partitions:
+				self._add_partition(top, part)
+			self.tree.addTopLevelItem(top)
+			top.setExpanded(True)
+		self.tree.resizeColumnToContents(0)
 
-        def count(parts: list[Partition]) -> int:
-            return sum(1 + count(part.children) for part in parts)
+		def count(parts: list[Partition]) -> int:
+			return sum(1 + count(part.children) for part in parts)
 
-        partitions = sum(count(drive.partitions) for drive in drives)
-        self.status.showMessage(
+		partitions = sum(count(drive.partitions) for drive in drives)
+		self.status.showMessage(
 			f"{len(drives)} drives · {partitions} partitions · Alt+D toggles details"
 		)
 
-        if selected:
-            self._reselect(selected)
+		if selected:
+			self._reselect(selected)
 
-    def _add_partition(self, parent: QTreeWidgetItem, part: Partition) -> None:
-        free = part.free or "—"
-        if part.used_percent:
-            free = f"{free}  ({part.used_percent} used)"
-        name = f"{Icons.for_partition(part)}  /dev/{part.name}"
-        if part.label:
-            name = f"{Icons.for_partition(part)}  {part.label}  /dev/{part.name}"
-        item = QTreeWidgetItem(
+	def _add_partition(self, parent: QTreeWidgetItem, part: Partition) -> None:
+		free = part.free or "—"
+		if part.used_percent:
+			free = f"{free}  ({part.used_percent} used)"
+		name = f"{Icons.for_partition(part)}  /dev/{part.name}"
+		if part.label:
+			name = f"{Icons.for_partition(part)}  {part.label}  /dev/{part.name}"
+		item = QTreeWidgetItem(
 			[
 				name,
 				part.size,
@@ -295,117 +295,117 @@ class MainWindow(QMainWindow):
 				part.mountpoint or "—",
 			]
 		)
-        item.setData(0, Qt.ItemDataRole.UserRole, part)
-        parent.addChild(item)
-        item.setExpanded(True)
-        for child in part.children:
-            self._add_partition(item, child)
+		item.setData(0, Qt.ItemDataRole.UserRole, part)
+		parent.addChild(item)
+		item.setExpanded(True)
+		for child in part.children:
+			self._add_partition(item, child)
 
-    def _selected_name(self) -> str | None:
-        current = self.tree.currentItem()
-        if current is None:
-            return None
-        data = current.data(0, Qt.ItemDataRole.UserRole)
-        return data.name if data is not None else None
+	def _selected_name(self) -> str | None:
+		current = self.tree.currentItem()
+		if current is None:
+			return None
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		return data.name if data is not None else None
 
-    def _reselect(self, name: str) -> None:
-        def walk(item: QTreeWidgetItem) -> bool:
-            data = item.data(0, Qt.ItemDataRole.UserRole)
-            if data is not None and data.name == name:
-                self.tree.setCurrentItem(item)
-                return True
-            return any(
+	def _reselect(self, name: str) -> None:
+		def walk(item: QTreeWidgetItem) -> bool:
+			data = item.data(0, Qt.ItemDataRole.UserRole)
+			if data is not None and data.name == name:
+				self.tree.setCurrentItem(item)
+				return True
+			return any(
 				walk(item.child(i)) for i in range(item.childCount())
 			)
 
-        for index in range(self.tree.topLevelItemCount()):
-            if walk(self.tree.topLevelItem(index)):
-                return
+		for index in range(self.tree.topLevelItemCount()):
+			if walk(self.tree.topLevelItem(index)):
+				return
 
-    def _set_details_visible(self, visible: bool) -> None:
-        self.details.setVisible(visible)
-        QTimer.singleShot(0, lambda: self._apply_split(visible))
+	def _set_details_visible(self, visible: bool) -> None:
+		self.details.setVisible(visible)
+		QTimer.singleShot(0, lambda: self._apply_split(visible))
 
-    def _apply_split(self, visible: bool) -> None:
-        if self.splitter.orientation() is Qt.Orientation.Vertical:
-            height = self.splitter.height()
-            self.splitter.setSizes([height * 2 // 3, height // 3])
-            return
-        width = self.splitter.width()
-        if visible:
-            tree_share, details_share = Viewport.from_width(self.width()).split
-            total = tree_share + details_share
-            self.splitter.setSizes(
+	def _apply_split(self, visible: bool) -> None:
+		if self.splitter.orientation() is Qt.Orientation.Vertical:
+			height = self.splitter.height()
+			self.splitter.setSizes([height * 2 // 3, height // 3])
+			return
+		width = self.splitter.width()
+		if visible:
+			tree_share, details_share = Viewport.from_width(self.width()).split
+			total = tree_share + details_share
+			self.splitter.setSizes(
 				[width * tree_share // total, width * details_share // total]
 			)
-        else:
-            self.splitter.setSizes([width, 0])
+		else:
+			self.splitter.setSizes([width, 0])
 
-    def _toggle_details(self) -> None:
-        self.details_pinned = not self.details.isVisible()
-        self._set_details_visible(self.details_pinned)
+	def _toggle_details(self) -> None:
+		self.details_pinned = not self.details.isVisible()
+		self._set_details_visible(self.details_pinned)
 
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        viewport = Viewport.from_width(event.size().width())
-        orientation = (
+	def resizeEvent(self, event) -> None:
+		super().resizeEvent(event)
+		viewport = Viewport.from_width(event.size().width())
+		orientation = (
 			Qt.Orientation.Vertical if viewport.stacked else Qt.Orientation.Horizontal
 		)
-        if self.splitter.orientation() is not orientation:
-            self.splitter.setOrientation(orientation)
-            QTimer.singleShot(0, lambda: self._apply_split(True))
-        if self.details_pinned is None:
-            self._set_details_visible(viewport.show_details)
+		if self.splitter.orientation() is not orientation:
+			self.splitter.setOrientation(orientation)
+			QTimer.singleShot(0, lambda: self._apply_split(True))
+		if self.details_pinned is None:
+			self._set_details_visible(viewport.show_details)
 
-    def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
-        if current is None:
-            return
-        data = current.data(0, Qt.ItemDataRole.UserRole)
-        if isinstance(data, Drive):
-            self.details.show_drive(data)
-        elif isinstance(data, Partition):
-            self.details.show_partition(data)
+	def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
+		if current is None:
+			return
+		data = current.data(0, Qt.ItemDataRole.UserRole)
+		if isinstance(data, Drive):
+			self.details.show_drive(data)
+		elif isinstance(data, Partition):
+			self.details.show_partition(data)
 
-    def _on_mount_action(self, part: Partition, action: str) -> None:
-        result = MountManager().run(part, action)
-        self.refresh()
-        self.status.showMessage(result.message)
+	def _on_mount_action(self, part: Partition, action: str) -> None:
+		result = MountManager().run(part, action)
+		self.refresh()
+		self.status.showMessage(result.message)
 
-    def _on_benchmark(self, part: Partition) -> None:
-        if self.benchmark is not None:
-            self.status.showMessage("A benchmark is already running.")
-            return
-        self.benchmark = BenchmarkWorker(part.path or f"/dev/{part.name}", self)
-        self.benchmark.progress.connect(self.operations.set_progress)
-        self.benchmark.finished_ok.connect(self._benchmark_done)
-        self.benchmark.failed.connect(self._benchmark_done)
-        self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
-        self.benchmark.start()
+	def _on_benchmark(self, part: Partition) -> None:
+		if self.benchmark is not None:
+			self.status.showMessage("A benchmark is already running.")
+			return
+		self.benchmark = BenchmarkWorker(part.path or f"/dev/{part.name}", self)
+		self.benchmark.progress.connect(self.operations.set_progress)
+		self.benchmark.finished_ok.connect(self._benchmark_done)
+		self.benchmark.failed.connect(self._benchmark_done)
+		self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
+		self.benchmark.start()
 
-    def _toggle_benchmark_pause(self) -> None:
-        if self.benchmark is None:
-            return
-        if self.benchmark.paused:
-            self.benchmark.resume()
-            self.operations.set_paused(False)
-        else:
-            self.benchmark.pause()
-            self.operations.set_paused(True)
+	def _toggle_benchmark_pause(self) -> None:
+		if self.benchmark is None:
+			return
+		if self.benchmark.paused:
+			self.benchmark.resume()
+			self.operations.set_paused(False)
+		else:
+			self.benchmark.pause()
+			self.operations.set_paused(True)
 
-    def _cancel_benchmark(self) -> None:
-        if self.benchmark is not None:
-            self.benchmark.cancel()
+	def _cancel_benchmark(self) -> None:
+		if self.benchmark is not None:
+			self.benchmark.cancel()
 
-    def _benchmark_done(self, message: str) -> None:
-        self.operations.show_result(message)
-        self.status.showMessage(message)
-        if self.benchmark is not None:
-            self.benchmark.wait()
-            self.benchmark.deleteLater()
-            self.benchmark = None
-        if "cancelled" in message:
-            QTimer.singleShot(4000, self._idle_if_no_job)
+	def _benchmark_done(self, message: str) -> None:
+		self.operations.show_result(message)
+		self.status.showMessage(message)
+		if self.benchmark is not None:
+			self.benchmark.wait()
+			self.benchmark.deleteLater()
+			self.benchmark = None
+		if "cancelled" in message:
+			QTimer.singleShot(4000, self._idle_if_no_job)
 
-    def _idle_if_no_job(self) -> None:
-        if self.benchmark is None:
-            self.operations.show_idle()
+	def _idle_if_no_job(self) -> None:
+		if self.benchmark is None:
+			self.operations.show_idle()
