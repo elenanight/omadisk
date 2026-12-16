@@ -1,0 +1,123 @@
+QMainWindow, QWidget {
+	background-color: $background;
+	color: $foreground;
+}
+QTreeWidget {
+	background-color: $dark_background;
+	color: $foreground;
+	border: 1px solid $muted;
+	alternate-background-color: $lighter_background;
+	font-size: 14px;
+	outline: none;
+}
+QTreeWidget::item {
+	padding: 5px 6px;
+}
+QTreeWidget::item:hover {
+	background-color: $lighter_background;
+}
+QTreeWidget::item:selected {
+	background-color: $selection;
+	color: $foreground;
+}
+QHeaderView::section {
+	background-color: $lighter_background;
+	color: $light_foreground;
+	border: none;
+	border-right: 1px solid $muted;
+	padding: 4px 8px;
+}
+QProgressBar {
+	background-color: $dark_background;
+	border: 1px solid $muted;
+	border-radius: 4px;
+	text-align: center;
+	color: $foreground;
+	height: 18px;
+}
+QProgressBar::chunk {
+	background-color: $accent;
+	border-radius: 3px;
+}
+QToolBar {
+	background-color: $background;
+	border: none;
+	border-bottom: 1px solid $muted;
+	padding: 4px 8px;
+	spacing: 8px;
+}
+QToolButton {
+	background-color: $lighter_background;
+	color: $foreground;
+	border: 1px solid $muted;
+	border-radius: 4px;
+	padding: 4px 12px;
+}
+QToolButton:hover {
+	border-color: $accent;
+	color: $accent;
+}
+QStatusBar {
+	background-color: $dark_background;
+	color: $dark_foreground;
+	border-top: 1px solid $muted;
+}
+QSplitter::handle {
+	background-color: $muted;
+	width: 2px;
+}
+QSplitter::handle:hover {
+	background-color: $accent;
+}
+QPushButton {
+	background-color: $lighter_background;
+	color: $foreground;
+	border: 1px solid $muted;
+	border-radius: 4px;
+	padding: 2px 10px;
+	text-align: left;
+}
+QPushButton:hover {
+	border-color: $accent;
+	color: $accent;
+}
+QScrollBar:vertical {
+	background-color: $dark_background;
+	width: 10px;
+	margin: 0;
+	border: none;
+}
+QScrollBar::handle:vertical {
+	background-color: $muted;
+	border-radius: 5px;
+	min-height: 30px;
+}
+QScrollBar::handle:vertical:hover {
+	background-color: $accent;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+	height: 0;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+	background: none;
+}
+QScrollBar:horizontal {
+	background-color: $dark_background;
+	height: 10px;
+	margin: 0;
+	border: none;
+}
+QScrollBar::handle:horizontal {
+	background-color: $muted;
+	border-radius: 5px;
+	min-width: 30px;
+}
+QScrollBar::handle:horizontal:hover {
+	background-color: $accent;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+	width: 0;
+}
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+	background: none;
+}
