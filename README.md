@@ -57,6 +57,11 @@ Early, but real. What works today:
   top-bar button
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
+- Wizard (Alt+W) over operation chains: recipes plotted step
+  by step before anything runs, executed in order, stopping
+  cleanly on failure, pause and cancel between steps —
+  games/dev/projects drive (partition, format, label, mount
+  point, fstab with backup) and virtual test disk (qcow2)
 - Full CLI beside the GUI: list, show, mount, eject, smart,
   benchmark, rename, resize, create, format, move, delete —
   with aliases and sentence-style create
@@ -65,13 +70,7 @@ Early, but real. What works today:
 
 What's coming:
 
-- Operation chains: queue steps, run in order, stop on failure —
-  the engine under the wizard
-- A wizard of recipes, every step shown before anything runs:
-  - "I want a games drive" — partition, format, label,
-    mount point, and fstab
-  - "I want a test disk" — virtual disk file (raw, qcow2, VHD)
-    attached as a loop device, partitioned and mounted
+- More wizard recipes:
   - "Copy this partition / clone this drive" — GParted-style
     copy-paste with progress, verify, and eject in the chain
   - "Make an ISO from this disk" and "Mount this ISO like a

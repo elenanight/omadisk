@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.benchmark import BenchmarkWorker
+from omadisk.chains import ChainRunner
 from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Drive, Partition
 from omadisk.labels import LabelManager
@@ -32,6 +33,7 @@ from omadisk.move_format import (
 )
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
+from omadisk.wizard import WizardDialog
 
 
 class ActionRunner:
@@ -45,6 +47,7 @@ class ActionRunner:
         self.benchmark_worker: BenchmarkWorker | None = None
         self.resize_worker: ResizeWorker | None = None
         self.job_worker = None
+        self.chain_runner: ChainRunner | None = None
         self.remount_part: Partition | None = None
 
     def rename(self, part: Partition) -> None:
@@ -149,17 +152,20 @@ class ActionRunner:
         self.benchmark_worker.start()
 
     def toggle_benchmark_pause(self) -> None:
-        if self.benchmark_worker is None:
+        worker = self.chain_runner or self.benchmark_worker
+        if worker is None:
             return
-        if self.benchmark_worker.paused:
-            self.benchmark_worker.resume()
+        if worker.paused:
+            worker.resume()
             self.operations.set_paused(False)
         else:
-            self.benchmark_worker.pause()
+            worker.pause()
             self.operations.set_paused(True)
 
     def cancel_benchmark(self) -> None:
-        if self.benchmark_worker is not None:
+        if self.chain_runner is not None and self.chain_runner.isRunning():
+            self.chain_runner.cancel()
+        elif self.benchmark_worker is not None:
             self.benchmark_worker.cancel()
 
     def _benchmark_done(self, message: str) -> None:
@@ -339,6 +345,7 @@ class ActionRunner:
             self.job_worker.wait()
             self.job_worker.deleteLater()
             self.job_worker = None
+        self.chain_runner: ChainRunner | None = None
         self.remount_part: Partition | None = None
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
@@ -346,3 +353,29 @@ class ActionRunner:
     def _idle_if_no_job(self) -> None:
         if self.benchmark_worker is None and self.job_worker is None:
             self.operations.show_idle()
+
+    def wizard(self) -> None:
+        dialog = WizardDialog(self.parent)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.chain is None:
+            return
+        chain = dialog.chain
+        self.operations.setVisible(True)
+        self.operations.show_job(chain.title)
+        self.chain_runner = ChainRunner(chain, parent=self.parent)
+        self.chain_runner.progress.connect(self.operations.set_progress)
+        self.chain_runner.finished_ok.connect(self._chain_done)
+        self.chain_runner.failed.connect(self._chain_failed)
+        self.chain_runner.start()
+
+    def _chain_done(self, message: str) -> None:
+        self.operations.show_result(message)
+        self.operations.bar.setValue(100)
+        self.operations.bar.setFormat("Done")
+        QTimer.singleShot(4000, self._idle_if_no_job)
+        self.refresh(message)
+
+    def _chain_failed(self, message: str) -> None:
+        self.operations.show_result(message)
+        self.operations.bar.setFormat("Stopped")
+        QTimer.singleShot(8000, self._idle_if_no_job)
+        self.refresh(message)

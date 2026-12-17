@@ -10,6 +10,7 @@ class KeybindsOverlay(QWidget):
         ("Enter", "Actions for selected drive or partition"),
         ("Alt+A", "Actions overlay"),
         ("Alt+B", "Benchmark selected partition"),
+        ("Alt+W", "Wizard — plot a whole setup"),
         ("Alt+D", "Toggle details pane"),
         ("Alt+O", "Toggle operations strip"),
         ("Alt+K", "This keybinds panel"),

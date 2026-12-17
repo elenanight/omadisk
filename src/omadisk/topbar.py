@@ -11,6 +11,7 @@ class TopBar(QToolBar):
     refresh_requested = Signal()
     actions_requested = Signal()
     benchmark_requested = Signal()
+    wizard_requested = Signal()
     details_toggled = Signal(bool)
 
     def __init__(self, parent=None) -> None:
@@ -33,8 +34,11 @@ class TopBar(QToolBar):
         self.addAction(self.actions_button)
 
         wizard_button = QAction("Wizard", self)
-        wizard_button.setEnabled(False)
-        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
+        wizard_button.setShortcut("Alt+W")
+        wizard_button.setToolTip("Plot a whole drive setup (Alt+W)")
+        wizard_button.triggered.connect(
+            lambda checked=False: self.wizard_requested.emit()
+        )
         self.addAction(wizard_button)
 
         self.benchmark_button = QAction("Benchmark", self)

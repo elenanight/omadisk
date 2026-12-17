@@ -118,6 +118,7 @@ class MainWindow(QMainWindow):
         self.topbar.refresh_requested.connect(self.refresh)
         self.topbar.actions_requested.connect(self._show_actions)
         self.topbar.benchmark_requested.connect(self._benchmark_selected)
+        self.topbar.wizard_requested.connect(self.runner.wizard)
         self.topbar.details_toggled.connect(self._details_toggled)
         self.addAction(self.topbar.actions_button)
         self.addAction(self.topbar.benchmark_button)
