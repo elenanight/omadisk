@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QLabel,
+    QSizePolicy,
     QSlider,
     QVBoxLayout,
 )
@@ -40,9 +41,13 @@ class ResizeDialog(QDialog):
         layout.addWidget(self.slider)
 
         form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.size_box = QDoubleSpinBox()
-        self.size_box.setMinimumWidth(160)
-        self.setMinimumWidth(420)
+        self.size_box.setMinimumWidth(240)
+        self.size_box.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.setMinimumWidth(460)
         self.size_box.setRange(self.minimum_gib, self.partition_gib)
         self.size_box.setDecimals(1)
         self.size_box.setSuffix(" GiB")

@@ -235,3 +235,19 @@ QSlider::sub-page:horizontal {
     border-color: $accent;
     color: $accent;
 }
+
+#formatCard {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 8px;
+    padding: 10px 6px;
+}
+#formatCard:hover {
+    border-color: $accent;
+}
+#formatCard:checked {
+    background-color: $selection;
+    border: 2px solid $accent;
+    color: $foreground;
+}

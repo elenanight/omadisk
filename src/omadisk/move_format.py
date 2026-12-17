@@ -5,11 +5,13 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QComboBox,
+    QButtonGroup,
     QDialog,
     QDialogButtonBox,
+    QGridLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QSlider,
     QSpinBox,
     QVBoxLayout,
@@ -251,10 +253,30 @@ class FormatDialog(QDialog):
                 "erases everything on it. This cannot be undone."
             )
         )
-        self.fstype = QComboBox()
-        self.fstype.addItems(list(FormatGuard.FILESYSTEMS))
         layout.addWidget(QLabel("New filesystem:"))
-        layout.addWidget(self.fstype)
+        glyphs = {
+            "ext4": ("\uf17c", "Linux workhorse"),
+            "btrfs": ("\U000f024b", "Snapshots, checksums"),
+            "xfs": ("\U000f061a", "Big files, fast"),
+            "exfat": ("\U000f0553", "USB, Windows + Linux"),
+            "vfat": ("\uf0a0", "Boot partitions, old gear"),
+            "ntfs": ("\uf17a", "Windows drives"),
+        }
+        self.fstype_group = QButtonGroup(self)
+        self.fstype_group.setExclusive(True)
+        grid = QGridLayout()
+        for index, fstype in enumerate(FormatGuard.FILESYSTEMS):
+            glyph, hint = glyphs[fstype]
+            card = QPushButton(f"{glyph}\n{fstype}\n{hint}")
+            card.setObjectName("formatCard")
+            card.setCheckable(True)
+            card.setMinimumHeight(84)
+            card.setProperty("fstype", fstype)
+            if fstype == "ext4":
+                card.setChecked(True)
+            self.fstype_group.addButton(card)
+            grid.addWidget(card, index // 3, index % 3)
+        layout.addLayout(grid)
         self.label = QLineEdit(part.label or "")
         self.label.setPlaceholderText("New label")
         layout.addWidget(QLabel("Label:"))
@@ -272,7 +294,7 @@ class FormatDialog(QDialog):
 
     @property
     def chosen_fstype(self) -> str:
-        return self.fstype.currentText()
+        return self.fstype_group.checkedButton().property("fstype")
 
     @property
     def chosen_label(self) -> str:
