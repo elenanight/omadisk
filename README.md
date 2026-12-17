@@ -43,6 +43,9 @@ Early, but real. What works today:
 - Auto-refresh when drives appear or vanish
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
+- Full CLI beside the GUI: list, show, mount, eject, smart,
+  benchmark, rename, resize, create, format, move, delete —
+  with aliases and sentence-style create
 - `omadisk --test` runs the suite and opens an
   Omarchy-themed HTML report
 
@@ -68,31 +71,62 @@ What's coming:
 - No silent operations; plain-language errors;
   every action announces itself
 
-## Command line
+## Command line 🆕
 
-GUI and CLI both — same guards, same plain words. No verb opens
-the app; a verb runs in the terminal, fdisk-style:
+**New:** GUI and CLI both — same guards, same plain words.
+Unlike GNOME Disks, you never choose between clicking and
+scripting. No verb opens the app; a verb runs in the terminal,
+fdisk-style:
 
 ```bash
-omadisk list                 # alias: ls
-omadisk show Games
+omadisk                      # open the GUI
+omadisk list                 # list drives (alias: ls)
+omadisk show Games           # one device in detail (alias: info)
 omadisk mount sdc1
-omadisk eject sdc
-omadisk smart sda            # alias: health
-omadisk benchmark sda1       # alias: bench
-omadisk rename sdc1 Test
-omadisk resize sdc1 0.2
+omadisk unmount sdc1         # alias: umount
+omadisk eject sdc            # unmounts first, then powers off
+omadisk smart sda            # health, temperature (alias: health)
+omadisk benchmark sda1       # read-only speed test (alias: bench)
+omadisk rename sdc1 Test     # alias: label
+omadisk resize sdc1 0.2      # new size in GiB
 omadisk create partition usb 50gb Games
 omadisk format sdc1 ext4 --label Test   # alias: mkfs
-omadisk move sdc1 100
+omadisk move sdc1 100        # shift right 100 MiB; negative is left
 omadisk delete sdc2          # alias: rm
+omadisk --test               # run the suite, open the report
 ```
 
-Devices answer to name (`sdc1`), path (`/dev/sdc1`), or label
-(`Games`); `usb` means the one removable drive plugged in.
-Destructive verbs ask first unless `--yes` is given. Aliases:
-`ls`, `info`, `umount`, `label`, `health`, `bench`, `mkfs`,
-`new`, `rm`.
+`omadisk list` at a glance:
+
+```text
+Seagate HDD · /dev/sda  1.8T
+  Games  /dev/sda1  1.8T  ext4  /mnt/games
+USB drive · /dev/sdc  490M
+  /dev/sdc1  /dev/sdc1  100M  ext4  /run/media/elena/…
+512GB SSD · /dev/nvme0n1  476.9G
+  /dev/nvme0n1p2  /dev/nvme0n1p2  474.9G  crypto_LUKS  -
+    main  /dev/root  474.9G  btrfs  /run/omarchy-boot/top
+```
+
+How to read the commands:
+
+- **Devices answer to anything** — name (`sdc1`), path
+  (`/dev/sdc1`), or label (`Games`). `usb` means the one
+  removable drive plugged in; if more than one is, name it.
+- **Create reads like a sentence** —
+  `omadisk create partition usb 50gb Games` finds free space,
+  creates, formats (ext4 unless you name a filesystem), labels,
+  and mounts in one flow. Sizes take `mb`, `gb`, or `tb`.
+- **Destructive verbs ask first** — resize, format, create,
+  move, and delete name the exact device and wait for `yes`,
+  unless `--yes` is given for scripts.
+- **Refusals are sentences** — the same plain words as the GUI.
+  System volumes and fstab mounts explain themselves instead of
+  failing cryptically.
+- **Aliases** — `ls`, `info`, `umount`, `label`, `health`,
+  `bench`, `mkfs`, `new`, `rm`.
+- One entry point in `pyproject.toml` serves all three faces:
+  GUI, CLI, and `--test`.
 
 ## Running it
 
