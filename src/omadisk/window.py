@@ -61,7 +61,7 @@ class MainWindow(QMainWindow):
         self.tree.customContextMenuRequested.connect(self._on_right_click)
         self.tree.installEventFilter(self)
 
-        self.details = DetailsPane(on_eject=self._on_eject)
+        self.details = DetailsPane()
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
         self.details_scroll.setWidgetResizable(True)
