@@ -49,6 +49,12 @@ class ResizeGuard:
             )
         if shrinking and part.fstype == "xfs":
             return "xfs can grow but never shrink."
+        if shrinking and part.fstype in ("ntfs", "vfat", "exfat"):
+            return (
+                f"{part.fstype} shrink is not safe here yet — "
+                "the filesystem must shrink before its partition, "
+                "and that tool is not wired up."
+            )
         if mountpoints and part.fstype in ("exfat", "vfat", "ntfs"):
             return "Unmount it before resizing — this filesystem resizes offline."
         if mountpoints and shrinking and part.fstype == "ext4":
