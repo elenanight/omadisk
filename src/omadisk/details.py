@@ -1,3 +1,4 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
@@ -115,7 +116,10 @@ class DetailsPane(QWidget):
             self.form.addRow("Filesystem size", QLabel(part.fs_size))
         self.form.addRow("Filesystem", QLabel(part.fstype or "—"))
         self.form.addRow("Label", QLabel(part.label or "—"))
-        self.form.addRow("UUID", QLabel(part.uuid or "—"))
+        uuid_label = QLabel(part.uuid or "—")
+        uuid_label.setWordWrap(True)
+        uuid_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.form.addRow("UUID", uuid_label)
         self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
         if part.used_percent:
             percent = int(part.used_percent.rstrip("%"))
