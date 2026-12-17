@@ -210,3 +210,28 @@ QSlider::sub-page:horizontal {
     font-size: 12px;
     padding: 0 4px 4px 4px;
 }
+
+#dialogOk {
+    background-color: $accent;
+    color: $dark_background;
+    border: 1px solid $accent;
+    border-radius: 6px;
+    padding: 6px 18px;
+    font-weight: bold;
+}
+#dialogOk:hover {
+    background-color: $selection;
+    color: $foreground;
+    border-color: $accent;
+}
+#dialogCancel {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 6px;
+    padding: 6px 18px;
+}
+#dialogCancel:hover {
+    border-color: $accent;
+    color: $accent;
+}

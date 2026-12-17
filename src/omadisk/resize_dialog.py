@@ -67,6 +67,12 @@ class ResizeDialog(QDialog):
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
         buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Resize")
+        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        ok_button.setIcon(ok_button.icon().__class__())
+        cancel_button.setIcon(cancel_button.icon().__class__())
+        ok_button.setObjectName("dialogOk")
+        cancel_button.setObjectName("dialogCancel")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
