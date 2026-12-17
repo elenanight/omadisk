@@ -73,6 +73,7 @@ class MainWindow(QMainWindow):
         self.details_scroll.setMaximumWidth(420)
 
         self.context_verb = "mount"
+        self._known_partitions: set[str] | None = None
         self.selected_drive: Drive | None = None
 
         self.operations = OperationsStrip()
@@ -109,7 +110,7 @@ class MainWindow(QMainWindow):
 
         self.refresh()
         self.watcher = DriveWatcher(self)
-        self.watcher.changed.connect(self.refresh)
+        self.watcher.changed.connect(self._on_drives_changed)
 
         self.topbar = TopBar(self)
         self.addToolBar(self.topbar)
@@ -134,11 +135,36 @@ class MainWindow(QMainWindow):
         toggle_keybinds.triggered.connect(self._toggle_keybinds)
         self.addAction(toggle_keybinds)
 
+    def _on_drives_changed(self) -> None:
+        drives = DriveReader().read()
+        current = {part.name for drive in drives for part in drive.partitions}
+        if self._known_partitions is not None:
+            for drive in drives:
+                if not drive.removable:
+                    continue
+                for part in drive.partitions:
+                    if (
+                        part.name not in self._known_partitions
+                        and part.fstype
+                        and part.fstype != "crypto_LUKS"
+                        and not part.mountpoint
+                        and MountGuard().mount_refusal(part) is None
+                    ):
+                        result = MountManager().run(part, "mount")
+                        if result.ok:
+                            self.status.showMessage(result.message)
+        self._known_partitions = current
+        self.refresh()
+
     def refresh(self, message: str | None = None) -> None:
         selected = self._selected_name()
         self.details.clear()
         self.tree.clear()
         drives = DriveReader().read()
+        if self._known_partitions is None:
+            self._known_partitions = {
+                part.name for drive in drives for part in drive.partitions
+            }
         for drive in drives:
             label = drive.model or drive.name
             top = QTreeWidgetItem(
