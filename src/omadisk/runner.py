@@ -1,3 +1,7 @@
+import json
+import subprocess
+import sys
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QDialog,
@@ -378,4 +382,59 @@ class ActionRunner:
         self.operations.show_result(message)
         self.operations.bar.setFormat("Stopped")
         QTimer.singleShot(8000, self._idle_if_no_job)
+        self.refresh(message)
+
+    def release_fstab(self, part) -> None:
+        from omadisk.mounts import MountGuard
+
+        mountpoint = MountGuard().fstab_mountpoint(part)
+        if mountpoint is None or not part.uuid:
+            self.show_status("This partition is not managed by fstab.")
+            return
+        dialog = QDialog(self.parent)
+        dialog.setWindowTitle("Release from fstab")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(
+            QLabel(
+                f"Remove the fstab entry for {mountpoint} and unmount it?\n"
+                "It will no longer mount at boot. "
+                "A backup is saved to /etc/fstab.omadisk-backup."
+            )
+        )
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
+        )
+        DialogButtons.theme(buttons, "Release")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        plan = {
+            "steps": [
+                {
+                    "name": "Release from fstab",
+                    "action": "release_fstab",
+                    "uuid": part.uuid,
+                    "mountpoint": mountpoint,
+                }
+            ]
+        }
+        code = (
+            "from omadisk.helper import PrivilegedHelper; "
+            "raise SystemExit(PrivilegedHelper.run())"
+        )
+        result = subprocess.run(
+            ["pkexec", sys.executable, "-c", code],
+            input=json.dumps(plan),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        message = "Release did not report."
+        for line in result.stdout.splitlines():
+            try:
+                message = json.loads(line)["message"]
+            except json.JSONDecodeError, KeyError:
+                continue
         self.refresh(message)

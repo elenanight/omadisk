@@ -153,14 +153,15 @@ class TestMountGuard:
         )
         assert "running system" in guard.unmount_refusal(part)
 
-    def test_fstab_mount_is_left_alone(self, guard):
+    def test_fstab_mount_can_unmount_and_remount(self, guard):
         part = PartitionFactory.make(
             name="sda1",
             fstype="ext4",
             mountpoint="/mnt/games",
             uuid="games-uuid",
         )
-        assert "fstab" in guard.unmount_refusal(part)
+        assert guard.unmount_refusal(part) is None
+        assert guard.fstab_mountpoint(part) == "/mnt/games"
 
     def test_backup_luks_must_unlock_first(self, guard):
         part = PartitionFactory.make(name="sdc1", label="Backup", fstype="crypto_LUKS")

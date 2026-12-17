@@ -134,13 +134,6 @@ class MountGuard:
                     f"{mountpoint} is part of the running system. "
                     "It cannot unmount while Omarchy is running."
                 )
-        fstab_mount = self.fstab_mountpoint(part)
-        if fstab_mount is not None:
-            return (
-                f"This mount is managed by fstab at {fstab_mount}. "
-                "omadisk will not unmount it until it can put it back "
-                "exactly there."
-            )
         return None
 
     def mount_refusal(self, part: Partition) -> str | None:
@@ -150,12 +143,6 @@ class MountGuard:
             return "This is an encrypted volume. Unlock it first, then mount."
         if part.fstype in (None, "swap"):
             return "There is no filesystem here to mount."
-        fstab_mount = self.fstab_mountpoint(part)
-        if fstab_mount is not None:
-            return (
-                f"fstab expects this at {fstab_mount}. Mounting through "
-                "omadisk would land it somewhere else, so it is left alone."
-            )
         return None
 
     def lock_refusal(self, part: Partition) -> str | None:
@@ -190,6 +177,19 @@ class MountManager:
     """Runs mount/unmount through udisks2 and translates its answers."""
 
     def run(self, part: Partition, action: str) -> MountResult:
+        fstab_mount = MountGuard().fstab_mountpoint(part)
+        if fstab_mount is not None:
+            command = "mount" if action == "mount" else "umount"
+            result = subprocess.run(
+                ["pkexec", command, fstab_mount],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode == 0:
+                verb = "Mounted" if action == "mount" else "Unmounted"
+                return MountResult(True, f"{verb} {fstab_mount} (fstab).")
+            return MountResult(False, (result.stderr or result.stdout).strip())
         result = subprocess.run(
             ["udisksctl", action, "-b", f"/dev/{part.name}", "--no-user-interaction"],
             capture_output=True,

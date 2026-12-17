@@ -152,3 +152,30 @@ class PrivilegedHelper:
         owner = step["owner"]
         cls._command(["chown", f"{owner}:{owner}", mountpoint])
         return True, f"Mounted at {mountpoint}, owned by {owner}."
+
+    @classmethod
+    def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
+        """Remove one fstab entry by UUID, with backup, then unmount."""
+        uuid = step["uuid"]
+        mountpoint = step["mountpoint"]
+        fstab = Path("/etc/fstab")
+        lines = fstab.read_text().splitlines()
+        kept = [
+            line
+            for line in lines
+            if not (
+                line.split()
+                and line.split()[0] == f"UUID={uuid}"
+                and len(line.split()) > 1
+                and line.split()[1] == mountpoint
+            )
+        ]
+        if len(kept) == len(lines):
+            return False, f"No fstab entry for {mountpoint} was found."
+        Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
+        fstab.write_text("\n".join(kept) + "\n")
+        cls._command(["umount", mountpoint])
+        return True, (
+            f"Released {mountpoint} from fstab and unmounted it. "
+            "Backup: /etc/fstab.omadisk-backup."
+        )

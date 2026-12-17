@@ -466,6 +466,14 @@ class MainWindow(QMainWindow):
             ),
             ("Delete", lambda: self.runner.delete(part), None),
         ]
+        if MountGuard().fstab_mountpoint(part) is not None:
+            entries.append(
+                (
+                    "Release from fstab",
+                    lambda: self.runner.release_fstab(part),
+                    None,
+                )
+            )
         name = part.label or f"/dev/{part.name}"
         chips = []
         if MountGuard().fstab_mountpoint(part) is not None:
