@@ -1,0 +1,154 @@
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import ClassVar
+
+
+class PrivilegedHelper:
+    """Runs a plotted wizard plan as root, authorized once.
+
+    The GUI plots every step and shows it before anything runs.
+    This helper receives that exact plan as JSON on stdin, executes
+    it in order, and reports each step as a JSON line. It accepts
+    only the named actions below — never arbitrary commands.
+    """
+
+    FILESYSTEMS: ClassVar[dict[str, list[str]]] = {
+        "ext4": ["mkfs.ext4", "-F", "-L"],
+        "btrfs": ["mkfs.btrfs", "-f", "-L"],
+        "xfs": ["mkfs.xfs", "-f", "-L"],
+        "exfat": ["mkfs.exfat", "-n"],
+        "vfat": ["mkfs.vfat", "-n"],
+        "ntfs": ["mkfs.ntfs", "-F", "-L"],
+    }
+
+    @classmethod
+    def run(cls) -> int:
+        plan = json.load(sys.stdin)
+        state: dict[str, str] = {}
+        for step in plan["steps"]:
+            action = step["action"]
+            handler = getattr(cls, f"_do_{action}", None)
+            if handler is None:
+                cls._report(step["name"], False, f"Unknown action {action}.")
+                return 1
+            ok, message = handler(step, state)
+            cls._report(step["name"], ok, message)
+            if not ok:
+                return 1
+        return 0
+
+    @staticmethod
+    def _report(name: str, ok: bool, message: str) -> None:
+        print(json.dumps({"step": name, "ok": ok, "message": message}), flush=True)
+
+    @staticmethod
+    def _command(args: list[str], stdin: str | None = None) -> tuple[bool, str]:
+        result = subprocess.run(
+            args, input=stdin, capture_output=True, text=True, check=False
+        )
+        output = (result.stderr or result.stdout).strip()
+        return result.returncode == 0, output
+
+    @classmethod
+    def _do_initialize_gpt(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive = step["drive"]
+        ok, output = cls._command(
+            ["sfdisk", "--label", "gpt", f"/dev/{drive}"],
+            stdin="label: gpt\n",
+        )
+        return ok, output or f"Initialized /dev/{drive} with a GPT table."
+
+    @classmethod
+    def _do_create_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive = step["drive"]
+        start = int(step["offset_bytes"]) // 512
+        size = int(step["size_bytes"]) // 512
+        part_type = (
+            "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+            if step.get("table_type") == "gpt"
+            else "83"
+        )
+        name = step["label"] if step.get("table_type") == "gpt" else ""
+        line = f"start={start}, size={size}, type={part_type}"
+        if name:
+            line += f', name="{name}"'
+        ok, output = cls._command(
+            ["sfdisk", "--append", f"/dev/{drive}"], stdin=line + "\n"
+        )
+        if not ok:
+            return False, output
+        cls._command(["partprobe", f"/dev/{drive}"])
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        device = cls._partition_at(drive, start)
+        if not device:
+            return False, "Partition created but its device did not appear."
+        state["device"] = device
+        mkfs = cls.FILESYSTEMS.get(step["fstype"])
+        if mkfs is None:
+            return False, f"Unknown filesystem {step['fstype']}."
+        ok, output = cls._command([*mkfs, step["label"], device])
+        if not ok:
+            return False, output
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        uuid = subprocess.run(
+            ["blkid", "-s", "UUID", "-o", "value", device],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        state["uuid"] = uuid
+        return True, (f"Created {device}, {step['fstype']} labeled {step['label']}.")
+
+    @staticmethod
+    def _partition_at(drive: str, start_sectors: int) -> str:
+        for _ in range(20):
+            result = subprocess.run(
+                [
+                    "lsblk",
+                    "--json",
+                    "-o",
+                    "NAME,START,TYPE",
+                    f"/dev/{drive}",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            try:
+                disk = json.loads(result.stdout)["blockdevices"][0]
+            except json.JSONDecodeError, KeyError, IndexError:
+                disk = {}
+            for child in disk.get("children", []):
+                if child.get("type") == "part" and child.get("start") == start_sectors:
+                    return f"/dev/{child['name']}"
+            time.sleep(0.25)
+        return ""
+
+    @classmethod
+    def _do_setup_mount(cls, step: dict, state: dict) -> tuple[bool, str]:
+        mountpoint = step["mountpoint"]
+        Path(mountpoint).mkdir(parents=True, exist_ok=True)
+        if step.get("fstab"):
+            uuid = state.get("uuid", "")
+            if not uuid:
+                return False, "Could not read the new partition UUID."
+            line = (
+                f"UUID={uuid} {mountpoint} {step['fstype']} "
+                "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
+            )
+            fstab = Path("/etc/fstab")
+            if line not in fstab.read_text():
+                Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
+                with fstab.open("a") as handle:
+                    handle.write(line + "\n")
+            ok, output = cls._command(["mount", mountpoint])
+        else:
+            ok, output = cls._command(["mount", state.get("device", ""), mountpoint])
+        if not ok:
+            return False, output
+        owner = step["owner"]
+        cls._command(["chown", f"{owner}:{owner}", mountpoint])
+        return True, f"Mounted at {mountpoint}, owned by {owner}."

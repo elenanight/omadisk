@@ -1,6 +1,7 @@
 import getpass
-import shlex
+import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import ClassVar
 
@@ -159,146 +160,88 @@ class WizardDialog(QDialog):
         offset, free_bytes = max(gaps, key=lambda gap: gap[1])
         if size_mib * 1024 * 1024 > free_bytes:
             return None
-        state: dict[str, str] = {}
+        plan_steps: list[dict] = []
+        steps: list[ChainStep] = []
+        results: dict[str, tuple[bool, str]] = {}
 
-        def create() -> tuple[bool, str]:
-            worker = CreatePartitionWorker(
-                drive_name,
-                offset,
-                size_mib * 1024 * 1024,
-                layout.table_type or "gpt",
-                fstype,
-                label,
+        def run_helper() -> None:
+            """One password prompt executes the whole plotted plan."""
+            if results:
+                return
+            code = (
+                "from omadisk.helper import PrivilegedHelper; "
+                "raise SystemExit(PrivilegedHelper.run())"
             )
-            outcome: dict[str, tuple[bool, str]] = {}
-            worker.finished_ok.connect(lambda m: outcome.update(r=(True, m)))
-            worker.failed.connect(lambda m: outcome.update(r=(False, m)))
-            worker.run()
-            ok, message = outcome.get("r", (False, "Create did not report."))
-            if ok:
-                # MBR has no partition names, and the format label does
-                # not always land — find the new partition by its drive.
-                for drive in DriveReader().read():
-                    if drive.name != drive_name:
-                        continue
-                    for part in drive.partitions:
-                        if part.uuid:
-                            state["uuid"] = part.uuid
-                            state["device"] = f"/dev/{part.name}"
-                            state["label"] = part.label or ""
-            return ok, message
-
-        def ensure_label() -> tuple[bool, str]:
-            from omadisk.labels import LabelManager
-
-            device = state.get("device", "").removeprefix("/dev/")
-            for drive in DriveReader().read():
-                for part in drive.partitions:
-                    if part.name == device:
-                        result = LabelManager().rename(part, label)
-                        return result.ok, result.message
-            return False, "New partition not found for labeling."
-
-        def unmount() -> tuple[bool, str]:
-            device = state.get("device", "")
             result = subprocess.run(
-                ["udisksctl", "unmount", "-b", device, "--no-user-interaction"],
+                ["pkexec", sys.executable, "-c", code],
+                input=json.dumps({"steps": plan_steps}),
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            return result.returncode == 0, (
-                f"Unmounted {device}."
-                if result.returncode == 0
-                else (result.stderr or result.stdout).strip()
-            )
+            for line in result.stdout.splitlines():
+                try:
+                    report = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                results[report["step"]] = (report["ok"], report["message"])
+            if not results:
+                message = (result.stderr or "Authorization cancelled.").strip()
+                for step in plan_steps:
+                    results[step["name"]] = (False, message)
 
-        def setup_mount() -> tuple[bool, str]:
-            """One password prompt for mkdir + fstab + mount + chown."""
-            uuid = state.get("uuid", "")
-            if self.fstab.isChecked() and not uuid:
-                return False, "Could not read the new partition UUID."
-            owner = getpass.getuser()
-            commands = [f"mkdir -p {shlex.quote(mountpoint)}"]
-            if self.fstab.isChecked():
-                line = (
-                    f"UUID={uuid} {mountpoint} {fstype} "
-                    "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
-                )
-                commands.append("cp /etc/fstab /etc/fstab.omadisk-backup")
-                commands.append(f"echo {shlex.quote(line)} >> /etc/fstab")
-                commands.append(f"mount {shlex.quote(mountpoint)}")
-            else:
-                device = state.get("device", "")
-                commands.append(
-                    f"mount {shlex.quote(device)} {shlex.quote(mountpoint)}"
-                )
-            commands.append(
-                f"chown {shlex.quote(owner + ':' + owner)} {shlex.quote(mountpoint)}"
-            )
-            result = subprocess.run(
-                ["pkexec", "sh", "-c", " && ".join(commands)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            return result.returncode == 0, (
-                f"Mounted at {mountpoint}, owned by {owner}."
-                if result.returncode == 0
-                else (result.stderr or result.stdout).strip()
-            )
+        def step_runner(name: str):
+            def run() -> tuple[bool, str]:
+                run_helper()
+                return results.get(name, (False, f"{name} did not report."))
 
-        steps = []
+            return run
+
         if not layout.table_type:
-
-            def initialize() -> tuple[bool, str]:
-                from omadisk.udisks import UDisks
-
-                path = UDisks.object_path(drive_name)
-                result = subprocess.run(
-                    [
-                        "busctl",
-                        "call",
-                        "org.freedesktop.UDisks2",
-                        path,
-                        "org.freedesktop.UDisks2.Block",
-                        "Format",
-                        "sa{sv}",
-                        "gpt",
-                        "0",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                return result.returncode == 0, (
-                    f"Initialized /dev/{drive_name} with a GPT table."
-                    if result.returncode == 0
-                    else (result.stderr or result.stdout).strip()
-                )
-
+            plan_steps.append(
+                {
+                    "name": "Initialize partition table",
+                    "action": "initialize_gpt",
+                    "drive": drive_name,
+                }
+            )
             steps.append(
                 ChainStep(
                     "Initialize partition table",
                     f"GPT on /dev/{drive_name} (blank drive)",
-                    initialize,
+                    step_runner("Initialize partition table"),
                 )
             )
-        steps += [
+        plan_steps.append(
+            {
+                "name": "Create partition",
+                "action": "create_partition",
+                "drive": drive_name,
+                "offset_bytes": offset,
+                "size_bytes": size_mib * 1024 * 1024,
+                "table_type": layout.table_type or "gpt",
+                "fstype": fstype,
+                "label": label,
+            }
+        )
+        steps.append(
             ChainStep(
                 "Create partition",
-                f"{size_mib} MiB {fstype} labeled {label} on /dev/{drive_name}",
-                create,
-            ),
-            ChainStep(
-                "Ensure label",
-                f"{label} (MBR partitions carry no name)",
-                ensure_label,
-            ),
-        ]
+                f"{size_mib} MiB {fstype} labeled {label} on /dev/{drive_name} "
+                "— one password prompt for the whole plot",
+                step_runner("Create partition"),
+            )
+        )
         if mountpoint:
-            steps.append(
-                ChainStep("Unmount", "free it from the temporary mount", unmount)
+            plan_steps.append(
+                {
+                    "name": "Set up mount",
+                    "action": "setup_mount",
+                    "mountpoint": mountpoint,
+                    "fstype": fstype,
+                    "fstab": self.fstab.isChecked(),
+                    "owner": getpass.getuser(),
+                }
             )
             detail = f"make {mountpoint}, mount there, own it"
             if self.fstab.isChecked():
@@ -306,9 +249,9 @@ class WizardDialog(QDialog):
                     f"make {mountpoint}; back up /etc/fstab; append "
                     f"UUID=<read after create> {mountpoint} {fstype} "
                     "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2; "
-                    "mount; own it — one password prompt"
+                    "mount; own it"
                 )
-            steps.append(ChainStep("Set up mount", detail, setup_mount))
+            steps.append(ChainStep("Set up mount", detail, step_runner("Set up mount")))
         return Chain(recipe, steps)
 
     def _virtual_chain(self, size_mib: int, label: str, fstype: str) -> Chain:

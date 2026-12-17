@@ -8,6 +8,10 @@ from omadisk.window import MainWindow
 
 
 def main() -> None:
+    if sys.argv[1:] == ["_helper"]:
+        from omadisk.helper import PrivilegedHelper
+
+        sys.exit(PrivilegedHelper.run())
     if sys.argv[1:] in (["--test"], ["test"]):
         sys.exit(TestCommand.run())
     if len(sys.argv) > 1:
