@@ -41,6 +41,8 @@ class DriveNames:
 
     @classmethod
     def friendly(cls, drive: Drive) -> str:
+        if drive.name.startswith("nbd"):
+            return f"Virtual disk · /dev/{drive.name}"
         maker = cls.maker(drive.model)
         if maker is not None:
             if drive.transport == "usb":
@@ -58,6 +60,8 @@ class DriveNames:
 
     @classmethod
     def short(cls, drive: Drive) -> str:
+        if drive.name.startswith("nbd"):
+            return "Virtual disk"
         maker = cls.maker(drive.model)
         if maker is not None:
             if drive.transport == "usb":
