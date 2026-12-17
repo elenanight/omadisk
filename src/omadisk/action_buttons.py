@@ -92,7 +92,19 @@ class ActionButtons(QWidget):
             glyph = glyphs.get(label, "")
             caption = f"{glyph}  {label}" if glyph else label
             if refusal is not None:
-                wrapped = "\n".join(textwrap.wrap(refusal, width=30))
+                short = refusal
+                for needle, brief in (
+                    ("holds the running system", "Holds the running system"),
+                    ("unlocked volume inside", "Use the volume inside"),
+                    ("Lock it before", "Lock it first"),
+                    ("part of the running system", "Running system"),
+                    ("is mounted at", "Still mounted"),
+                    ("Unmount", "Unmount first"),
+                ):
+                    if needle in refusal:
+                        short = brief
+                        break
+                wrapped = "\n".join(textwrap.wrap(short, width=30))
                 caption = f"{caption}\n{wrapped}"
             button = QPushButton(caption)
             button.setObjectName(
