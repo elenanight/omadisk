@@ -171,12 +171,30 @@ class WizardDialog(QDialog):
             worker.run()
             ok, message = outcome.get("r", (False, "Create did not report."))
             if ok:
+                # MBR has no partition names, and the format label does
+                # not always land — find the new partition by its drive.
                 for drive in DriveReader().read():
+                    if drive.name != drive_name:
+                        continue
                     for part in drive.partitions:
-                        if part.label == label and part.uuid:
+                        if part.uuid:
                             state["uuid"] = part.uuid
                             state["device"] = f"/dev/{part.name}"
+                            state["label"] = part.label or ""
             return ok, message
+
+        def ensure_label() -> tuple[bool, str]:
+            if state.get("label") == label:
+                return True, f"Label {label} in place."
+            from omadisk.labels import LabelManager
+
+            device = state.get("device", "").removeprefix("/dev/")
+            for drive in DriveReader().read():
+                for part in drive.partitions:
+                    if part.name == device:
+                        result = LabelManager().rename(part, label)
+                        return result.ok, result.message
+            return False, "New partition not found for labeling."
 
         def unmount() -> tuple[bool, str]:
             device = state.get("device", "")
@@ -257,7 +275,12 @@ class WizardDialog(QDialog):
                 "Create partition",
                 f"{size_mib} MiB {fstype} labeled {label} on /dev/{drive_name}",
                 create,
-            )
+            ),
+            ChainStep(
+                "Ensure label",
+                f"{label} (MBR partitions carry no name)",
+                ensure_label,
+            ),
         ]
         if mountpoint:
             steps.append(
