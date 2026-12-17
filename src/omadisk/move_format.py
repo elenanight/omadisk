@@ -528,8 +528,19 @@ class CreatePartitionWorker(QThread):
             detail = (result.stderr or result.stdout).strip()
             self.failed.emit("Create failed: " + detail.removeprefix("Call failed: "))
             return
-        self.finished_ok.emit(
+        message = (
             f"Created {self.size_bytes // (1024 * 1024)} MiB {self.fstype} "
             f"partition on /dev/{self.drive_name}"
             + (f" labeled {self.label}." if self.label else ".")
         )
+        object_path = result.stdout.strip().strip('"').split()[-1]
+        device = "/dev/" + object_path.rsplit("/", 1)[-1].replace("_2d", "-")
+        mount = subprocess.run(
+            ["udisksctl", "mount", "-b", device, "--no-user-interaction"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if mount.returncode == 0:
+            message += f" Mounted {device}."
+        self.finished_ok.emit(message)

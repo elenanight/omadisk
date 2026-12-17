@@ -57,6 +57,8 @@ class MainWindow(QMainWindow):
         for column in range(1, 5):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         self.tree.currentItemChanged.connect(self._on_select)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._on_right_click)
 
         self.details = DetailsPane(on_eject=self._on_eject)
         self.details_scroll = QScrollArea()
@@ -279,6 +281,13 @@ class MainWindow(QMainWindow):
             self.details.show_partition(data)
             self.selected_drive = None
             self._update_context(data)
+
+    def _on_right_click(self, position) -> None:
+        item = self.tree.itemAt(position)
+        if item is None:
+            return
+        self.tree.setCurrentItem(item)
+        self._show_actions()
 
     def _update_context(self, part: Partition | None) -> None:
         self.selected_part = part
