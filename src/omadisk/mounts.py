@@ -119,7 +119,7 @@ class MountGuard:
             pass
         return entries
 
-    def _fstab_mountpoint(self, part: Partition) -> str | None:
+    def fstab_mountpoint(self, part: Partition) -> str | None:
         if part.uuid and part.uuid in self.fstab:
             return self.fstab[part.uuid]
         return self.fstab.get(part.name)
@@ -134,7 +134,7 @@ class MountGuard:
                     f"{mountpoint} is part of the running system. "
                     "It cannot unmount while Omarchy is running."
                 )
-        fstab_mount = self._fstab_mountpoint(part)
+        fstab_mount = self.fstab_mountpoint(part)
         if fstab_mount is not None:
             return (
                 f"This mount is managed by fstab at {fstab_mount}. "
@@ -150,7 +150,7 @@ class MountGuard:
             return "This is an encrypted volume. Unlock it first, then mount."
         if part.fstype in (None, "swap"):
             return "There is no filesystem here to mount."
-        fstab_mount = self._fstab_mountpoint(part)
+        fstab_mount = self.fstab_mountpoint(part)
         if fstab_mount is not None:
             return (
                 f"fstab expects this at {fstab_mount}. Mounting through "

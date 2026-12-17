@@ -30,8 +30,13 @@ class ActionsOverlay(QWidget):
         self.buttons = ActionButtons()
         self.layout.addWidget(self.buttons)
         self.panel = panel
+        self.chip = QLabel(panel)
+        self.chip.setObjectName("managedChip")
+        self.chip.setVisible(False)
 
-    def show_actions(self, area, title: str, entries: list) -> None:
+    def show_actions(
+        self, area, title: str, entries: list, chip: str | None = None
+    ) -> None:
         self.title.setText(title)
         self.buttons.show_entries(entries, on_pick=lambda: self.setVisible(False))
         self.setGeometry(area)
@@ -41,6 +46,14 @@ class ActionsOverlay(QWidget):
             (area.width() - panel_size.width()) // 2,
             (area.height() - panel_size.height()) // 2,
         )
+        if chip:
+            self.chip.setText(chip)
+            self.chip.adjustSize()
+            self.chip.move(self.panel.width() - self.chip.width() - 14, 12)
+            self.chip.setVisible(True)
+            self.chip.raise_()
+        else:
+            self.chip.setVisible(False)
         self.setVisible(True)
         self.raise_()
         self.buttons.focus_first()

@@ -461,4 +461,9 @@ class MainWindow(QMainWindow):
             ("Delete", lambda: self.runner.delete(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
-        self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
+        chip = (
+            "\uf0c1 FSTAB" if MountGuard().fstab_mountpoint(part) is not None else None
+        )
+        self.actions_overlay.show_actions(
+            self.rect(), f"Actions · {name}", entries, chip=chip
+        )
