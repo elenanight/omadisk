@@ -209,10 +209,7 @@ class MountManager:
                 "open files or a running program. Close them and try again."
             )
         if "NotAuthorized" in text or "authentication" in text.lower():
-            return (
-                "Administrator approval was not given, "
-                "so the mount did not happen."
-            )
+            return "Administrator approval was not given, so the mount did not happen."
         if "AlreadyMounted" in text:
             return "This partition is already mounted."
         if "NotMounted" in text:

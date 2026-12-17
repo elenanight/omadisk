@@ -401,7 +401,6 @@ class WizardDialog(QDialog):
 
     def _virtual_chain(self, size_mib: int, label: str, fstype: str) -> Chain:
         path = Path.home() / f"{label.lower() or 'test'}.qcow2"
-        state: dict[str, str] = {}
 
         def create_file() -> tuple[bool, str]:
             if path.exists():
@@ -418,46 +417,29 @@ class WizardDialog(QDialog):
                 else (result.stderr or result.stdout).strip()
             )
 
-        def attach() -> tuple[bool, str]:
-            result = subprocess.run(
-                ["udisksctl", "loop-setup", "-f", str(path)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if result.returncode != 0:
-                return False, (result.stderr or result.stdout).strip()
-            for word in result.stdout.split():
-                if word.startswith("/dev/loop"):
-                    state["device"] = word.rstrip(".")
-            return True, f"Attached {path} as {state.get('device', 'loop device')}."
+        def attach_and_build() -> tuple[bool, str]:
+            from omadisk.helper import run_privileged
 
-        def format_and_mount() -> tuple[bool, str]:
-            device = state.get("device", "")
-            if not device:
-                return False, "Loop device not found after attach."
-            name = device.removeprefix("/dev/")
             plan = {
                 "steps": [
                     {
-                        "name": "Initialize partition table",
-                        "action": "initialize_gpt",
-                        "drive": name,
-                    },
-                    {
-                        "name": "Create partition",
-                        "action": "create_partition",
-                        "drive": name,
-                        "offset_bytes": 1024 * 1024,
-                        "size_bytes": (size_mib - 2) * 1024 * 1024,
-                        "table_type": "gpt",
+                        "name": "Attach and build",
+                        "action": "build_virtual",
+                        "path": str(path),
+                        "size_mib": size_mib,
                         "fstype": fstype,
                         "label": label,
                     },
+                    {
+                        "name": "Mount",
+                        "action": "setup_mount",
+                        "mountpoint": f"/run/media/{getpass.getuser()}/{label}",
+                        "fstype": fstype,
+                        "fstab": False,
+                        "owner": getpass.getuser(),
+                    },
                 ]
             }
-            from omadisk.helper import run_privileged
-
             result = run_privileged(plan)
             messages = []
             for line in result.stdout.splitlines():
@@ -468,17 +450,10 @@ class WizardDialog(QDialog):
                 messages.append(report["message"])
                 if not report["ok"]:
                     return False, report["message"]
-            if result.returncode != 0:
-                return False, (result.stderr or "Helper failed.").strip()
-            mount = subprocess.run(
-                ["udisksctl", "mount", "-b", f"{device}p1"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if mount.returncode != 0:
-                return False, (mount.stderr or mount.stdout).strip()
-            return True, " ".join(messages) + f" Mounted {device}p1."
+            if result.returncode != 0 or not messages:
+                lines = (result.stderr or "Helper failed.").strip().splitlines()
+                return False, lines[-1] if lines else "Helper failed."
+            return True, " ".join(messages)
 
         return Chain(
             "Test disk (virtual)",
@@ -488,11 +463,10 @@ class WizardDialog(QDialog):
                     f"{path} — {size_mib} MiB qcow2, grows as used",
                     create_file,
                 ),
-                ChainStep("Attach", "loop device, like plugging in a drive", attach),
                 ChainStep(
-                    "Partition, format, mount",
-                    f"{fstype} labeled {label}",
-                    format_and_mount,
+                    "Attach, partition, format",
+                    f"nbd device, {fstype} labeled {label}",
+                    attach_and_build,
                 ),
             ],
         )
