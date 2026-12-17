@@ -7,18 +7,21 @@ from typing import ClassVar
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QSlider,
     QVBoxLayout,
 )
 
@@ -53,9 +56,32 @@ class WizardDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("I want a…"))
-        self.recipe = QComboBox()
-        self.recipe.addItems(list(WizardRecipes.RECIPES))
-        layout.addWidget(self.recipe)
+        recipe_faces = {
+            "Games drive": ("\U000f0297", "Games", "Straight ext4, real disk"),
+            "Dev drive": ("\uf121", "Dev", "Code lives here"),
+            "Projects drive": ("\uf07b", "Projects", "Work in progress"),
+            "Test disk (virtual)": ("\U000f061a", "Test disk", "qcow2, grows as used"),
+            "Keeper vault — coming soon": (
+                "\U000f033e",
+                "Keeper",
+                "Vault — coming soon",
+            ),
+        }
+        self.recipe_group = QButtonGroup(self)
+        self.recipe_group.setExclusive(True)
+        recipe_grid = QGridLayout()
+        for index, recipe in enumerate(WizardRecipes.RECIPES):
+            glyph, title, hint = recipe_faces[recipe]
+            card = QPushButton(f"{glyph}\n{title}\n{hint}")
+            card.setObjectName("formatCard")
+            card.setCheckable(True)
+            card.setMinimumHeight(84)
+            card.setProperty("recipe", recipe)
+            if index == 0:
+                card.setChecked(True)
+            self.recipe_group.addButton(card)
+            recipe_grid.addWidget(card, index // 3, index % 3)
+        layout.addLayout(recipe_grid)
 
         form = QFormLayout()
         self.drive = QComboBox()
@@ -73,14 +99,40 @@ class WizardDialog(QDialog):
         self.size.setDecimals(3)
         self.size.setValue(max(0.1, min(10, (best_free - 2) / 1024)))
         self.size.setSuffix(" GiB")
-        form.addRow("Size:", self.size)
+        self.size_slider = QSlider(Qt.Orientation.Horizontal)
+        self.size_slider.setRange(1, 100)
+        self.size_slider.setValue(100)
+        size_row = QHBoxLayout()
+        size_row.addWidget(self.size_slider, stretch=1)
+        size_row.addWidget(self.size)
+        form.addRow("Size:", size_row)
         self.label = QLineEdit("Games")
         form.addRow("Label:", self.label)
         self.mountpoint = QLineEdit("/mnt/games")
         form.addRow("Mount point:", self.mountpoint)
-        self.fstype = QComboBox()
-        self.fstype.addItems(["ext4", "btrfs", "xfs", "exfat"])
-        form.addRow("Filesystem:", self.fstype)
+        layout.addLayout(form)
+        layout.addWidget(QLabel("Filesystem:"))
+        fstype_faces = {
+            "ext4": ("\uf17c", "Linux workhorse"),
+            "btrfs": ("\U000f024b", "Snapshots, checksums"),
+            "xfs": ("\U000f061a", "Big files, fast"),
+            "exfat": ("\U000f0553", "USB, Windows + Linux"),
+        }
+        self.fstype_group = QButtonGroup(self)
+        self.fstype_group.setExclusive(True)
+        fstype_grid = QGridLayout()
+        for index, (fstype, (glyph, hint)) in enumerate(fstype_faces.items()):
+            card = QPushButton(f"{glyph}\n{fstype}\n{hint}")
+            card.setObjectName("formatCard")
+            card.setCheckable(True)
+            card.setMinimumHeight(84)
+            card.setProperty("fstype", fstype)
+            if fstype == "ext4":
+                card.setChecked(True)
+            self.fstype_group.addButton(card)
+            fstype_grid.addWidget(card, index // 4, index % 4)
+        layout.addLayout(fstype_grid)
+        form = QFormLayout()
         self.fstab = QCheckBox("Mount at boot (write fstab entry)")
         self.fstab.setChecked(True)
         form.addRow("", self.fstab)
@@ -100,13 +152,28 @@ class WizardDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-        self.recipe.currentTextChanged.connect(self._recipe_changed)
-        for widget in (self.drive, self.fstype):
-            widget.currentIndexChanged.connect(self._refresh_plot)
+        self.recipe_group.buttonClicked.connect(
+            lambda button: self._recipe_changed(button.property("recipe"))
+        )
+        self.fstype_group.buttonClicked.connect(lambda button: self._refresh_plot())
+        self.drive.currentIndexChanged.connect(self._refresh_plot)
         self.size.valueChanged.connect(self._refresh_plot)
+        self.size_slider.valueChanged.connect(self._slider_changed)
         self.label.textChanged.connect(self._refresh_plot)
         self.mountpoint.textChanged.connect(self._refresh_plot)
         self.fstab.toggled.connect(self._refresh_plot)
+        self._refresh_plot()
+
+    def _slider_changed(self, percent: int) -> None:
+        drive_name = self.drive.currentData()
+        if not drive_name:
+            return
+        gaps = DiskLayout(drive_name).free_segments()
+        free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
+        size_gib = max(0.1, (free_mib - 2) * percent / 100 / 1024)
+        self.size.blockSignals(True)
+        self.size.setValue(size_gib)
+        self.size.blockSignals(False)
         self._refresh_plot()
 
     def _fill_drives(self) -> int:
@@ -139,7 +206,8 @@ class WizardDialog(QDialog):
         label, mountpoint, fstype = WizardRecipes.RECIPES[recipe]
         self.label.setText(label)
         self.mountpoint.setText(mountpoint)
-        self.fstype.setCurrentText(fstype)
+        for button in self.fstype_group.buttons():
+            button.setChecked(button.property("fstype") == fstype)
         virtual = recipe.startswith("Test disk")
         keeper = recipe.startswith("Keeper")
         self.drive.setEnabled(not virtual and not keeper)
@@ -148,12 +216,12 @@ class WizardDialog(QDialog):
         self._refresh_plot()
 
     def _build_chain(self) -> Chain | None:
-        recipe = self.recipe.currentText()
+        recipe = self.recipe_group.checkedButton().property("recipe")
         if recipe.startswith("Keeper"):
             return None
         size_mib = int(self.size.value() * 1024)
         label = self.label.text().strip()
-        fstype = self.fstype.currentText()
+        fstype = self.fstype_group.checkedButton().property("fstype")
         if recipe.startswith("Test disk"):
             return self._virtual_chain(size_mib, label, fstype)
         drive_name = self.drive.currentData()
@@ -336,7 +404,7 @@ class WizardDialog(QDialog):
     def _refresh_plot(self) -> None:
         self.chain = self._build_chain()
         self.plot.clear()
-        if self.recipe.currentText().startswith("Keeper"):
+        if self.recipe_group.checkedButton().property("recipe").startswith("Keeper"):
             self.plot.addItem("Keeper vault — coming soon.")
             return
         if self.chain is None:
