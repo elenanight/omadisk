@@ -68,6 +68,32 @@ What's coming:
 - No silent operations; plain-language errors;
   every action announces itself
 
+## Command line
+
+GUI and CLI both — same guards, same plain words. No verb opens
+the app; a verb runs in the terminal, fdisk-style:
+
+```bash
+omadisk list                 # alias: ls
+omadisk show Games
+omadisk mount sdc1
+omadisk eject sdc
+omadisk smart sda            # alias: health
+omadisk benchmark sda1       # alias: bench
+omadisk rename sdc1 Test
+omadisk resize sdc1 0.2
+omadisk create partition usb 50gb Games
+omadisk format sdc1 ext4 --label Test   # alias: mkfs
+omadisk move sdc1 100
+omadisk delete sdc2          # alias: rm
+```
+
+Devices answer to name (`sdc1`), path (`/dev/sdc1`), or label
+(`Games`); `usb` means the one removable drive plugged in.
+Destructive verbs ask first unless `--yes` is given. Aliases:
+`ls`, `info`, `umount`, `label`, `health`, `bench`, `mkfs`,
+`new`, `rm`.
+
 ## Running it
 
 Requires Python 3.14+, [uv](https://docs.astral.sh/uv/), and udisks2
