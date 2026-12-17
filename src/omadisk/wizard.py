@@ -199,6 +199,13 @@ class WizardDialog(QDialog):
         self._refresh_plot()
 
     def _slider_changed(self, percent: int) -> None:
+        recipe = self.recipe_group.checkedButton().property("recipe")
+        if recipe.startswith("Test disk"):
+            self.size.blockSignals(True)
+            self.size.setValue(max(0.1, 4 * percent / 100))
+            self.size.blockSignals(False)
+            self._refresh_plot()
+            return
         checked = self.drive_group.checkedButton()
         drive_name = checked.property("drive") if checked else None
         if not drive_name:
