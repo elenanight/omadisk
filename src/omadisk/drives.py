@@ -58,6 +58,8 @@ class DriveReader:
                 continue
             if device["name"].startswith("zram"):
                 continue
+            if device["size"] in ("0B", "0"):
+                continue
             drive = Drive(
                 name=device["name"],
                 model=device.get("model"),
