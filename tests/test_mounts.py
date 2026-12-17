@@ -3,7 +3,51 @@ import getpass
 import pytest
 
 from omadisk.drives import Drive, Partition
-from omadisk.mounts import DriveGuard, LabelGuard, MountGuard
+from omadisk.mounts import DriveGuard, LabelGuard, MountGuard, ResizeGuard
+
+
+class TestResizeGuard:
+    def test_btrfs_shrink_while_mounted_allowed(self):
+        part = PartitionFactory.make(
+            fstype="btrfs",
+            size="474.9G",
+            free="125.8G",
+            mountpoint="/",
+            mountpoints=["/"],
+        )
+        assert ResizeGuard().resize_refusal(part, 420.0) is None
+
+    def test_below_buffer_floor_refused(self):
+        part = PartitionFactory.make(
+            fstype="btrfs",
+            size="474.9G",
+            free="125.8G",
+            mountpoint="/",
+            mountpoints=["/"],
+        )
+        refusal = ResizeGuard().resize_refusal(part, 350.0)
+        assert "safety buffer" in refusal
+
+    def test_ext4_shrink_mounted_refused(self):
+        part = PartitionFactory.make(
+            fstype="ext4",
+            size="100G",
+            free="50G",
+            mountpoint="/mnt/games",
+            mountpoints=["/mnt/games"],
+        )
+        refusal = ResizeGuard().resize_refusal(part, 80.0)
+        assert "unmounted" in refusal
+
+    def test_xfs_never_shrinks(self):
+        part = PartitionFactory.make(fstype="xfs", size="100G", free="50G")
+        refusal = ResizeGuard().resize_refusal(part, 80.0)
+        assert "never shrink" in refusal
+
+    def test_luks_container_refused(self):
+        part = PartitionFactory.make(fstype="crypto_LUKS", size="474.9G")
+        refusal = ResizeGuard().resize_refusal(part, 420.0)
+        assert "unlocked volume" in refusal
 
 
 class TestLabelGuard:

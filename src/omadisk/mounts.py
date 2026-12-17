@@ -31,6 +31,39 @@ class LabelGuard:
         return None
 
 
+class ResizeGuard:
+    """Decides whether a partition may resize, and which direction."""
+
+    def resize_refusal(self, part: Partition, new_size_gib: float) -> str | None:
+        if part.fstype == "crypto_LUKS":
+            return "Resize the unlocked volume inside, not the container."
+        if part.fstype not in ("btrfs", "ext4", "xfs", "exfat", "vfat", "ntfs"):
+            return f"{part.fstype or 'This filesystem'} cannot be resized here."
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        current_gib = self._size_gib(part.size)
+        shrinking = new_size_gib < current_gib
+        if part.free and new_size_gib < self.minimum_gib(part):
+            return (
+                f"Too small. Used space plus a 15% safety buffer "
+                f"needs at least {self.minimum_gib(part):.1f} GiB."
+            )
+        if shrinking and part.fstype == "xfs":
+            return "xfs can grow but never shrink."
+        if mountpoints and part.fstype in ("exfat", "vfat", "ntfs"):
+            return "Unmount it before resizing — this filesystem resizes offline."
+        if mountpoints and shrinking and part.fstype == "ext4":
+            return "ext4 shrinks only while unmounted. Unmount it first."
+        return None
+
+    def _size_gib(self, size: str) -> float:
+        units = {"K": 1 / 1024**2, "M": 1 / 1024, "G": 1.0, "T": 1024.0}
+        return float(size[:-1]) * units.get(size[-1], 1.0)
+
+    def minimum_gib(self, part: Partition, buffer_percent: int = 15) -> float:
+        used = self._size_gib(part.size) - self._size_gib(part.free or "0G")
+        return used * (1 + buffer_percent / 100)
+
+
 class DriveGuard:
     """Decides whether a whole drive may eject or power off."""
 
