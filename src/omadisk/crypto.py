@@ -21,13 +21,15 @@ class CryptoManager:
     """
 
     def unlock(self, part: Partition, passphrase: str) -> CryptoResult:
-        reply = self._interface(part).call("Unlock", passphrase, {})
+        reply = self._interface(part).call(
+            "Unlock", passphrase, {"auth.no_user_interaction": False}
+        )
         if reply.errorName():
             return CryptoResult(False, self._translate(reply.errorMessage()))
         return CryptoResult(True, f"Unlocked /dev/{part.name}.")
 
     def lock(self, part: Partition) -> CryptoResult:
-        reply = self._interface(part).call("Lock", {})
+        reply = self._interface(part).call("Lock", {"auth.no_user_interaction": False})
         if reply.errorName():
             return CryptoResult(False, self._translate(reply.errorMessage()))
         return CryptoResult(True, f"Locked /dev/{part.name}.")

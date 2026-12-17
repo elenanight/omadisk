@@ -9,16 +9,18 @@ from PySide6.QtWidgets import (
 
 from omadisk.drives import Drive, Partition
 from omadisk.icons import Icons
-from omadisk.mounts import MountGuard
+from omadisk.mounts import DriveGuard, MountGuard
 from omadisk.settings import Settings
 from omadisk.smart import SmartReader
 
 
 class DetailsPane(QWidget):
-    def __init__(self, on_action=None, on_benchmark=None) -> None:
+    def __init__(self, on_action=None, on_benchmark=None, on_eject=None) -> None:
         super().__init__()
         self.on_action = on_action
         self.on_benchmark = on_benchmark
+        self.on_eject = on_eject
+        self.drive_guard = DriveGuard()
         self.guard = MountGuard()
         self.form = QFormLayout(self)
         self.title = QLabel("Select a drive or partition")
@@ -78,6 +80,22 @@ class DetailsPane(QWidget):
                 self.form.addRow("Power-on hours", QLabel(f"{health.power_on_hours:,}"))
         else:
             self.form.addRow("SMART", QLabel("Not reported by this drive"))
+
+        if drive.removable:
+            refusal = self.drive_guard.eject_refusal(drive)
+            button = QPushButton("Eject")
+            button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            if refusal is not None:
+                button.setEnabled(False)
+                reason = QLabel(refusal)
+                reason.setWordWrap(True)
+                self.form.addRow("Action", button)
+                self.form.addRow("", reason)
+            else:
+                button.clicked.connect(
+                    lambda: self.on_eject(drive) if self.on_eject else None
+                )
+                self.form.addRow("Action", button)
 
     def show_partition(self, part: Partition) -> None:
         self._clear()

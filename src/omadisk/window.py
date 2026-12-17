@@ -21,6 +21,7 @@ from omadisk.benchmark import BenchmarkWorker
 from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
 from omadisk.drives import Drive, DriveReader, Partition
+from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.mounts import MountManager
 from omadisk.operations import OperationsStrip
@@ -54,6 +55,7 @@ class MainWindow(QMainWindow):
         self.details = DetailsPane(
             on_action=self._on_mount_action,
             on_benchmark=self._on_benchmark,
+            on_eject = self._on_eject
         )
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
@@ -125,7 +127,7 @@ class MainWindow(QMainWindow):
         )
         self.addAction(toggle_ops)
 
-    def refresh(self) -> None:
+    def refresh(self, message: str | None = None) -> None:
         selected = self._selected_name()
         self.details.clear()
         self.tree.clear()
@@ -153,7 +155,8 @@ class MainWindow(QMainWindow):
 
         partitions = sum(count(drive.partitions) for drive in drives)
         self.status.showMessage(
-            f"{len(drives)} drives · {partitions} partitions · Alt+D toggles details"
+            message
+            or f"{len(drives)} drives · {partitions} partitions · Alt+D toggles details"
         )
 
         if selected:
@@ -252,6 +255,11 @@ class MainWindow(QMainWindow):
             self.details.show_drive(data)
         elif isinstance(data, Partition):
             self.details.show_partition(data)
+
+    def _on_eject(self, drive: Drive) -> None:
+        result = EjectManager().eject(drive)
+        self.refresh(result.message)
+        QTimer.singleShot(600, lambda: self.refresh(result.message))
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":

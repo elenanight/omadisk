@@ -2,8 +2,41 @@ import getpass
 
 import pytest
 
-from omadisk.drives import Partition
-from omadisk.mounts import MountGuard
+from omadisk.drives import Drive, Partition
+from omadisk.mounts import DriveGuard, MountGuard
+
+
+class DriveFactory:
+    @staticmethod
+    def make(**overrides) -> Drive:
+        values = {
+            "name": "sdb",
+            "model": "USB Stick",
+            "size": "57.7G",
+            "removable": True,
+            "partitions": [],
+        }
+        values.update(overrides)
+        return Drive(**values)
+
+
+class TestDriveGuard:
+    def test_internal_drive_stays(self):
+        drive = DriveFactory.make(removable=False)
+        assert "internal drive" in DriveGuard().eject_refusal(drive)
+
+    def test_mounted_partition_blocks_eject(self):
+        part = PartitionFactory.make(
+            mountpoint=PartitionFactory.removable_mount("Backups"),
+            mountpoints=[PartitionFactory.removable_mount("Backups")],
+        )
+        drive = DriveFactory.make(partitions=[part])
+        assert "still mounted" in DriveGuard().eject_refusal(drive)
+
+    def test_clean_removable_drive_may_eject(self):
+        part = PartitionFactory.make()
+        drive = DriveFactory.make(partitions=[part])
+        assert DriveGuard().eject_refusal(drive) is None
 
 
 class PartitionFactory:

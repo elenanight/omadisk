@@ -2,7 +2,35 @@ import subprocess
 from dataclasses import dataclass
 from typing import ClassVar
 
-from omadisk.drives import Partition
+from omadisk.drives import Drive, Partition
+
+
+class DriveGuard:
+    """Decides whether a whole drive may eject or power off."""
+
+    def eject_refusal(self, drive: Drive) -> str | None:
+        if not drive.removable:
+            return "This is an internal drive. It stays."
+        for part in drive.partitions:
+            refusal = self._partition_refusal(part)
+            if refusal is not None:
+                return refusal
+        return None
+
+    def _partition_refusal(self, part: Partition) -> str | None:
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        if any(m in MountGuard.SYSTEM_MOUNTPOINTS for m in mountpoints):
+            return "This drive holds part of the running system."
+        if mountpoints:
+            return (
+                f"/dev/{part.name} is still mounted at {mountpoints[0]}. "
+                "Unmount it before ejecting."
+            )
+        for child in part.children:
+            refusal = self._partition_refusal(child)
+            if refusal is not None:
+                return refusal
+        return None
 
 
 class MountGuard:
