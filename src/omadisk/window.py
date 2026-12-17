@@ -325,6 +325,23 @@ class MainWindow(QMainWindow):
 
     def _on_eject(self, drive: Drive) -> None:
         refusal = DriveGuard().eject_refusal(drive)
+        if refusal is not None and "Unmount" in refusal:
+            mounted = [
+                part for part in drive.partitions if part.mountpoints or part.mountpoint
+            ]
+            names = ", ".join(part.label or f"/dev/{part.name}" for part in mounted)
+            if not self.runner._confirm(
+                "Unmount and eject",
+                f"Unmount {names} and eject {drive.model or '/dev/' + drive.name}?",
+                "Eject",
+            ):
+                return
+            for part in mounted:
+                result = MountManager().run(part, "unmount")
+                if not result.ok:
+                    self.status.showMessage(result.message)
+                    return
+            refusal = None
         if refusal is not None:
             self.status.showMessage(refusal)
             return
