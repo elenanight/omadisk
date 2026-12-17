@@ -24,17 +24,23 @@ class ActionsOverlay(QWidget):
         title_font.setPointSize(15)
         title_font.setBold(True)
         self.title.setFont(title_font)
-        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.title.setWordWrap(True)
-        self.layout.addWidget(self.title)
-        self.buttons = ActionButtons()
-        self.layout.addWidget(self.buttons)
-        self.panel = panel
-        self.chips = QWidget(panel)
+        self.chips = QWidget()
         self.chips_layout = QHBoxLayout(self.chips)
         self.chips_layout.setContentsMargins(0, 0, 0, 0)
         self.chips_layout.setSpacing(6)
-        self.chips.setVisible(False)
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 4)
+        header.setSpacing(8)
+        header.addWidget(self.title, 1)
+        header.addWidget(self.chips, 0, Qt.AlignmentFlag.AlignTop)
+        self.layout.addLayout(header)
+        self.buttons = ActionButtons()
+        self.layout.addWidget(self.buttons)
+        self.panel = panel
 
     def show_actions(
         self, area, title: str, entries: list, chips: list | None = None
@@ -42,12 +48,6 @@ class ActionsOverlay(QWidget):
         self.title.setText(title)
         self.buttons.show_entries(entries, on_pick=lambda: self.setVisible(False))
         self.setGeometry(area)
-        self.panel.adjustSize()
-        panel_size = self.panel.size()
-        self.panel.move(
-            (area.width() - panel_size.width()) // 2,
-            (area.height() - panel_size.height()) // 2,
-        )
         while self.chips_layout.count():
             item = self.chips_layout.takeAt(0)
             widget = item.widget()
@@ -58,13 +58,13 @@ class ActionsOverlay(QWidget):
             chip = QLabel(chip_text)
             chip.setObjectName("managedChip")
             self.chips_layout.addWidget(chip)
-        if chips:
-            self.chips.adjustSize()
-            self.chips.move(self.panel.width() - self.chips.width() - 14, 12)
-            self.chips.setVisible(True)
-            self.chips.raise_()
-        else:
-            self.chips.setVisible(False)
+        self.chips.setVisible(bool(chips))
+        self.panel.adjustSize()
+        panel_size = self.panel.size()
+        self.panel.move(
+            (area.width() - panel_size.width()) // 2,
+            (area.height() - panel_size.height()) // 2,
+        )
         self.setVisible(True)
         self.raise_()
         self.buttons.focus_first()
