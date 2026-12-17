@@ -99,6 +99,7 @@ class WizardDialog(QDialog):
 
     def _fill_drives(self) -> int:
         self.drives = DriveReader().read()
+        self.drive.blockSignals(True)
         self.drive.clear()
         best_index = 0
         best_free = -1
@@ -113,6 +114,7 @@ class WizardDialog(QDialog):
                 best_free = free_mib
                 best_index = index
         self.drive.setCurrentIndex(best_index)
+        self.drive.blockSignals(False)
         return best_free
 
     def _refresh_drives(self) -> None:
@@ -141,6 +143,8 @@ class WizardDialog(QDialog):
         if recipe.startswith("Test disk"):
             return self._virtual_chain(size_mib, label, fstype)
         drive_name = self.drive.currentData()
+        if not drive_name:
+            return None
         mountpoint = self.mountpoint.text().strip()
         layout = DiskLayout(drive_name)
         gaps = layout.free_segments()
