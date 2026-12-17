@@ -2,6 +2,7 @@ import time
 from importlib.metadata import version
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QHeaderView,
     QInputDialog,
@@ -117,6 +118,18 @@ class MainWindow(QMainWindow):
         self.addAction(self.topbar.actions_button)
         self.addAction(self.topbar.toggle_details)
         self.addAction(self.topbar.refresh_action)
+
+        toggle_ops = QAction("Toggle Operations", self)
+        toggle_ops.setShortcut("Alt+O")
+        toggle_ops.triggered.connect(
+            lambda: self.operations.setVisible(not self.operations.isVisible())
+        )
+        self.addAction(toggle_ops)
+
+        toggle_keybinds = QAction("Keybinds", self)
+        toggle_keybinds.setShortcuts(["Alt+K", "?"])
+        toggle_keybinds.triggered.connect(self._toggle_keybinds)
+        self.addAction(toggle_keybinds)
 
     def refresh(self, message: str | None = None) -> None:
         selected = self._selected_name()

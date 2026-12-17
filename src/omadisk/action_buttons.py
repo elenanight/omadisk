@@ -34,6 +34,7 @@ class ActionButtons(QWidget):
         layout.addWidget(self.primary)
         layout.addWidget(self.reason)
         self.tools = QGridLayout()
+        self._primary_connected = False
         layout.addLayout(self.tools)
 
     def show_partition(self, part: Partition, action: str, refusal: str | None) -> None:
@@ -42,14 +43,14 @@ class ActionButtons(QWidget):
         self.primary.setEnabled(refusal is None)
         self.reason.setText(refusal or "")
         self.reason.setVisible(refusal is not None)
-        try:
+        if self._primary_connected:
             self.primary.clicked.disconnect()
-        except RuntimeError:
-            pass
+            self._primary_connected = False
         if refusal is None:
             self.primary.clicked.connect(
                 lambda: self.on_action(part, action) if self.on_action else None
             )
+            self._primary_connected = True
         while self.tools.count():
             item = self.tools.takeAt(0)
             if item.widget() is not None:
