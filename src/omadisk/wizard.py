@@ -9,9 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QComboBox,
     QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QGridLayout,
@@ -22,11 +20,12 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QSlider,
+    QStackedWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from omadisk.chains import Chain, ChainStep
-from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import DriveReader
 from omadisk.move_format import CreatePartitionWorker, DiskLayout
 from omadisk.names import DriveNames
@@ -55,7 +54,11 @@ class WizardDialog(QDialog):
         self.drives = DriveReader().read()
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("I want a…"))
+        self.pages = QStackedWidget()
+        layout.addWidget(self.pages)
+        page_recipe = QWidget()
+        recipe_layout = QVBoxLayout(page_recipe)
+        recipe_layout.addWidget(QLabel("Step 1 of 4 — I want a…"))
         recipe_faces = {
             "Games drive": ("\U000f0297", "Games", "Straight ext4, real disk"),
             "Dev drive": ("\uf121", "Dev", "Code lives here"),
@@ -81,19 +84,27 @@ class WizardDialog(QDialog):
                 card.setChecked(True)
             self.recipe_group.addButton(card)
             recipe_grid.addWidget(card, index // 3, index % 3)
-        layout.addLayout(recipe_grid)
+        recipe_layout.addLayout(recipe_grid)
+        recipe_layout.addStretch()
+        self.pages.addWidget(page_recipe)
 
-        form = QFormLayout()
-        self.drive = QComboBox()
-        best_free = self._fill_drives()
-        drive_row = QHBoxLayout()
-        drive_row.addWidget(self.drive, stretch=1)
+        page_drive = QWidget()
+        drive_layout = QVBoxLayout(page_drive)
+        drive_header = QHBoxLayout()
+        drive_header.addWidget(QLabel("Step 2 of 4 — On which drive?"))
+        drive_header.addStretch()
         refresh = QPushButton("⟳")
         refresh.setToolTip("Refresh drives")
         refresh.setFixedWidth(36)
         refresh.clicked.connect(self._refresh_drives)
-        drive_row.addWidget(refresh)
-        form.addRow("On drive:", drive_row)
+        drive_header.addWidget(refresh)
+        drive_layout.addLayout(drive_header)
+        self.drive_group = QButtonGroup(self)
+        self.drive_group.setExclusive(True)
+        self.drive_grid = QGridLayout()
+        drive_layout.addLayout(self.drive_grid)
+        best_free = self._fill_drives()
+        form = QFormLayout()
         self.size = QDoubleSpinBox()
         self.size.setRange(0.1, 4096)
         self.size.setDecimals(3)
@@ -106,12 +117,20 @@ class WizardDialog(QDialog):
         size_row.addWidget(self.size_slider, stretch=1)
         size_row.addWidget(self.size)
         form.addRow("Size:", size_row)
+        drive_layout.addLayout(form)
+        drive_layout.addStretch()
+        self.pages.addWidget(page_drive)
+
+        page_details = QWidget()
+        details_layout = QVBoxLayout(page_details)
+        details_layout.addWidget(QLabel("Step 3 of 4 — The details"))
+        details_form = QFormLayout()
         self.label = QLineEdit("Games")
-        form.addRow("Label:", self.label)
+        details_form.addRow("Label:", self.label)
         self.mountpoint = QLineEdit("/mnt/games")
-        form.addRow("Mount point:", self.mountpoint)
-        layout.addLayout(form)
-        layout.addWidget(QLabel("Filesystem:"))
+        details_form.addRow("Mount point:", self.mountpoint)
+        details_layout.addLayout(details_form)
+        details_layout.addWidget(QLabel("Filesystem:"))
         fstype_faces = {
             "ext4": ("\uf17c", "Linux workhorse"),
             "btrfs": ("\U000f024b", "Snapshots, checksums"),
@@ -131,32 +150,43 @@ class WizardDialog(QDialog):
                 card.setChecked(True)
             self.fstype_group.addButton(card)
             fstype_grid.addWidget(card, index // 4, index % 4)
-        layout.addLayout(fstype_grid)
-        form = QFormLayout()
+        details_layout.addLayout(fstype_grid)
         self.fstab = QCheckBox("Mount at boot (write fstab entry)")
         self.fstab.setChecked(True)
-        form.addRow("", self.fstab)
-        layout.addLayout(form)
+        details_layout.addWidget(self.fstab)
+        details_layout.addStretch()
+        self.pages.addWidget(page_details)
 
-        layout.addWidget(QLabel("The plot — every step, before anything runs:"))
+        page_plot = QWidget()
+        plot_layout = QVBoxLayout(page_plot)
+        plot_layout.addWidget(
+            QLabel("Step 4 of 4 — The plot, every step before anything runs:")
+        )
         self.plot = QListWidget()
         self.plot.setWordWrap(True)
         self.plot.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        layout.addWidget(self.plot)
+        plot_layout.addWidget(self.plot)
+        self.pages.addWidget(page_plot)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
-        )
-        DialogButtons.theme(buttons, "Build")
-        buttons.accepted.connect(self._accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        nav = QHBoxLayout()
+        self.previous_button = QPushButton("Previous")
+        self.previous_button.clicked.connect(self._previous_page)
+        nav.addWidget(self.previous_button)
+        nav.addStretch()
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        nav.addWidget(cancel)
+        self.next_button = QPushButton("Next")
+        self.next_button.clicked.connect(self._next_page)
+        nav.addWidget(self.next_button)
+        layout.addLayout(nav)
+        self._update_nav()
 
         self.recipe_group.buttonClicked.connect(
             lambda button: self._recipe_changed(button.property("recipe"))
         )
         self.fstype_group.buttonClicked.connect(lambda button: self._refresh_plot())
-        self.drive.currentIndexChanged.connect(self._refresh_plot)
+        self.drive_group.buttonClicked.connect(lambda button: self._refresh_plot())
         self.size.valueChanged.connect(self._refresh_plot)
         self.size_slider.valueChanged.connect(self._slider_changed)
         self.label.textChanged.connect(self._refresh_plot)
@@ -165,7 +195,8 @@ class WizardDialog(QDialog):
         self._refresh_plot()
 
     def _slider_changed(self, percent: int) -> None:
-        drive_name = self.drive.currentData()
+        checked = self.drive_group.checkedButton()
+        drive_name = checked.property("drive") if checked else None
         if not drive_name:
             return
         gaps = DiskLayout(drive_name).free_segments()
@@ -178,25 +209,52 @@ class WizardDialog(QDialog):
 
     def _fill_drives(self) -> int:
         self.drives = DriveReader().read()
-        self.drive.blockSignals(True)
-        self.drive.clear()
-        best_index = 0
+        for button in list(self.drive_group.buttons()):
+            self.drive_group.removeButton(button)
+            button.deleteLater()
+        while self.drive_grid.count():
+            item = self.drive_grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        best_card = None
         best_free = -1
         for index, drive in enumerate(self.drives):
             layout = DiskLayout(drive.name)
             gaps = layout.free_segments()
             free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
             table = (layout.table_type or "blank").upper()
-            self.drive.addItem(
-                f"{DriveNames.friendly(drive)} — {table} — {free_mib} MiB free",
-                drive.name,
+            glyph = "\U000f0553" if drive.removable else "\U000f02ca"
+            card = QPushButton(
+                f"{glyph}\n{DriveNames.friendly(drive)}\n{table} — {free_mib} MiB free"
             )
+            card.setObjectName("formatCard")
+            card.setCheckable(True)
+            card.setMinimumHeight(84)
+            card.setProperty("drive", drive.name)
+            self.drive_group.addButton(card)
+            self.drive_grid.addWidget(card, index // 3, index % 3)
             if free_mib > best_free:
                 best_free = free_mib
-                best_index = index
-        self.drive.setCurrentIndex(best_index)
-        self.drive.blockSignals(False)
+                best_card = card
+        if best_card is not None:
+            best_card.setChecked(True)
         return best_free
+
+    def _update_nav(self) -> None:
+        page = self.pages.currentIndex()
+        self.previous_button.setEnabled(page > 0)
+        self.next_button.setText("Build" if page == self.pages.count() - 1 else "Next")
+
+    def _next_page(self) -> None:
+        if self.pages.currentIndex() == self.pages.count() - 1:
+            self._accept()
+            return
+        self.pages.setCurrentIndex(self.pages.currentIndex() + 1)
+        self._update_nav()
+
+    def _previous_page(self) -> None:
+        self.pages.setCurrentIndex(max(0, self.pages.currentIndex() - 1))
+        self._update_nav()
 
     def _refresh_drives(self) -> None:
         self._fill_drives()
@@ -210,7 +268,8 @@ class WizardDialog(QDialog):
             button.setChecked(button.property("fstype") == fstype)
         virtual = recipe.startswith("Test disk")
         keeper = recipe.startswith("Keeper")
-        self.drive.setEnabled(not virtual and not keeper)
+        for button in self.drive_group.buttons():
+            button.setEnabled(not virtual and not keeper)
         self.mountpoint.setEnabled(not virtual and not keeper)
         self.fstab.setEnabled(not virtual and not keeper)
         self._refresh_plot()
@@ -224,7 +283,8 @@ class WizardDialog(QDialog):
         fstype = self.fstype_group.checkedButton().property("fstype")
         if recipe.startswith("Test disk"):
             return self._virtual_chain(size_mib, label, fstype)
-        drive_name = self.drive.currentData()
+        checked = self.drive_group.checkedButton()
+        drive_name = checked.property("drive") if checked else None
         if not drive_name:
             return None
         mountpoint = self.mountpoint.text().strip()
