@@ -33,6 +33,9 @@ Early, but real. What works today:
   exact device, size, filesystem, and label
 - Create partitions in free space — size slider, filesystem
   cards, label — created, formatted, and mounted in one flow
+- Delete partitions with a confirm dialog naming the exact
+  device; mounted partitions unmount first in the same flow,
+  system volumes refuse in plain words
 - Actions overlay per drive or partition (top bar, Alt+A, or
   right-click the row); Benchmark is a universal top-bar button
 - SMART health at a glance, °C/°F toggle that persists
@@ -45,7 +48,6 @@ Early, but real. What works today:
 
 What's coming:
 
-- Delete partitions, guardrails first
 - Operation chains: queue steps, run in order, stop on failure
 - A wizard: "I want a games drive" plots partition, format,
   label, mount point, and fstab, showing every step first

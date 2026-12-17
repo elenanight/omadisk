@@ -12,6 +12,7 @@ from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Drive, Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import (
+    DeleteGuard,
     FormatGuard,
     LabelGuard,
     MountGuard,
@@ -22,6 +23,7 @@ from omadisk.mounts import (
 from omadisk.move_format import (
     CreatePartitionDialog,
     CreatePartitionWorker,
+    DeleteWorker,
     DiskLayout,
     FormatDialog,
     FormatWorker,
@@ -216,6 +218,40 @@ class ActionRunner:
         self._run_job(
             FormatWorker(part, dialog.chosen_fstype, dialog.chosen_label, self.parent),
             f"Formatting /dev/{part.name} as {dialog.chosen_fstype}",
+        )
+
+    def delete(self, part: Partition) -> None:
+        refusal = DeleteGuard().delete_refusal(part)
+        if refusal is not None:
+            self.show_status(refusal)
+            return
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        summary = (
+            f"Delete {part.label or part.name} (/dev/{part.name}, "
+            f"{part.size}, {part.fstype or 'unknown filesystem'})?"
+            "\n\nEverything on it is erased and the space becomes "
+            "free. This cannot be undone."
+        )
+        if mountpoints:
+            if MountGuard().unmount_refusal(part) is not None:
+                self.show_status(MountGuard().unmount_refusal(part))
+                return
+            summary = (
+                f"Unmount {part.label or part.name} from {mountpoints[0]} "
+                f"and delete it (/dev/{part.name}, {part.size})?"
+                "\n\nEverything on it is erased and the space becomes "
+                "free. This cannot be undone."
+            )
+        if not self._confirm("Confirm delete", summary, "Delete"):
+            return
+        if mountpoints:
+            result = MountManager().run(part, "unmount")
+            if not result.ok:
+                self.show_status(result.message)
+                return
+        self._run_job(
+            DeleteWorker(part, self.parent),
+            f"Deleting /dev/{part.name}",
         )
 
     def create_partition(self, drive: Drive) -> None:

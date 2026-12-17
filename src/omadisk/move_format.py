@@ -544,3 +544,42 @@ class CreatePartitionWorker(QThread):
         if mount.returncode == 0:
             message += f" Mounted {device}."
         self.finished_ok.emit(message)
+
+
+class DeleteWorker(QThread):
+    """Deletes a partition through udisks2 Partition.Delete."""
+
+    finished_ok = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, part: Partition, parent=None) -> None:
+        super().__init__(parent)
+        self.part = part
+
+    def run(self) -> None:
+        result = subprocess.run(
+            [
+                "busctl",
+                "call",
+                "org.freedesktop.UDisks2",
+                UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
+                "org.freedesktop.UDisks2.Partition",
+                "Delete",
+                "a{sv}",
+                "1",
+                "auth.no_user_interaction",
+                "b",
+                "false",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip()
+            self.failed.emit("Delete failed: " + detail.removeprefix("Call failed: "))
+            return
+        self.finished_ok.emit(
+            f"Deleted {self.part.label or self.part.name} "
+            f"(/dev/{self.part.name}, {self.part.size})."
+        )

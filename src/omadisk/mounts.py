@@ -260,3 +260,27 @@ class FormatGuard:
         if fstype not in self.FILESYSTEMS:
             return f"{fstype} cannot be created here."
         return None
+
+
+class DeleteGuard:
+    """Decides whether a partition may be deleted."""
+
+    def delete_refusal(self, part: Partition) -> str | None:
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        system = [m for m in mountpoints if m in MountGuard.SYSTEM_MOUNTPOINTS]
+        if system:
+            return (
+                f"{system[0]} is part of the running system. "
+                "It cannot be deleted while Omarchy is running."
+            )
+        if part.fstype == "crypto_LUKS" and part.children:
+            child_mounts = [m for child in part.children for m in child.mountpoints]
+            if any(m in MountGuard.SYSTEM_MOUNTPOINTS for m in child_mounts):
+                return (
+                    "The unlocked volume holds the running system. "
+                    "It cannot be deleted while Omarchy is running."
+                )
+            return "Lock it before deleting the encrypted container."
+        if part.parent_name is None or part.number is None:
+            return "This volume lives inside another partition. Delete the container instead."
+        return None

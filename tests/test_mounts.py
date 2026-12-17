@@ -4,6 +4,7 @@ import pytest
 
 from omadisk.drives import Drive, Partition
 from omadisk.mounts import (
+    DeleteGuard,
     DriveGuard,
     FormatGuard,
     LabelGuard,
@@ -267,3 +268,24 @@ class TestFormatGuard:
     def test_unmounted_partition_can_format(self):
         part = PartitionFactory.make(mountpoint=None, mountpoints=[])
         assert FormatGuard().format_refusal(part, "ext4") is None
+
+
+class TestDeleteGuard:
+    def test_system_volume_cannot_delete(self):
+        part = PartitionFactory.make(
+            mountpoint="/", mountpoints=["/"], parent_name="nvme0n1", number=2
+        )
+        assert "running system" in DeleteGuard().delete_refusal(part)
+
+    def test_nested_volume_cannot_delete(self):
+        part = PartitionFactory.make(mountpoint=None, mountpoints=[])
+        assert "container" in DeleteGuard().delete_refusal(part)
+
+    def test_usb_partition_can_delete(self):
+        part = PartitionFactory.make(
+            mountpoint="/run/media/elena/Test",
+            mountpoints=["/run/media/elena/Test"],
+            parent_name="sdb",
+            number=2,
+        )
+        assert DeleteGuard().delete_refusal(part) is None

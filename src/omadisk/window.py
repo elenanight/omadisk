@@ -380,10 +380,29 @@ class MainWindow(QMainWindow):
                 lambda: self._on_mount_action(part, self.context_verb),
                 self.context_refusal,
             ),
-            ("Rename label", lambda: self.runner.rename(part), None),
-            ("Resize", lambda: self.runner.resize(part), None),
+            (
+                "Rename label",
+                lambda: self.runner.rename(part),
+                "Act on the unlocked volume inside, not the container."
+                if part.fstype == "crypto_LUKS"
+                else None,
+            ),
+            (
+                "Resize",
+                lambda: self.runner.resize(part),
+                "Resize the unlocked volume inside, not the container."
+                if part.fstype == "crypto_LUKS"
+                else None,
+            ),
             ("Move", lambda: self.runner.move(part), None),
-            ("Format", lambda: self.runner.format(part), None),
+            (
+                "Format",
+                lambda: self.runner.format(part),
+                "Lock it before formatting the encrypted container."
+                if part.fstype == "crypto_LUKS" and part.children
+                else None,
+            ),
+            ("Delete", lambda: self.runner.delete(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
         self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
