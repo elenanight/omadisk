@@ -2,16 +2,13 @@ import time
 from importlib.metadata import version
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
     QHeaderView,
     QInputDialog,
-    QLabel,
     QLineEdit,
     QMainWindow,
     QScrollArea,
-    QSizePolicy,
     QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
@@ -32,6 +29,7 @@ from omadisk.mounts import LabelGuard, MountGuard, MountManager, ResizeGuard
 from omadisk.operations import OperationsStrip
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
+from omadisk.toolbar import TopBar
 from omadisk.viewport import Viewport
 from omadisk.watcher import DriveWatcher
 
@@ -111,65 +109,14 @@ class MainWindow(QMainWindow):
         self.watcher = DriveWatcher(self)
         self.watcher.changed.connect(self.refresh)
 
-        toolbar = self.addToolBar("Main")
-        toolbar.setMovable(False)
-
-        refresh_action = QAction("⟳", self)
-        refresh_action.setToolTip("Refresh (F5)")
-        refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
-        refresh_action.triggered.connect(lambda checked=False: self.refresh())
-
-        self.toggle_details = QAction("Details", self)
-        self.toggle_details.setShortcut("Alt+D")
-        self.toggle_details.setCheckable(True)
-        self.toggle_details.setChecked(True)
-        self.toggle_details.setToolTip("Toggle details pane (Alt+D)")
-        self.toggle_details.toggled.connect(self._details_toggled)
-
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-
-        title_label = QLabel(f"omadisk {version('omadisk')}")
-        title_font = title_label.font()
-        title_font.setBold(True)
-        title_label.setFont(title_font)
-        toolbar.addWidget(title_label)
-
-        left_spacer = QWidget()
-        left_spacer.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
-        )
-        toolbar.addWidget(left_spacer)
-
-        self.actions_button = QAction("Actions", self)
-        self.actions_button.setShortcut("Alt+A")
-        self.actions_button.setEnabled(False)
-        self.actions_button.triggered.connect(self._show_actions)
-        toolbar.addAction(self.actions_button)
-        self.addAction(self.actions_button)
-
-        wizard_button = QAction("Wizard", self)
-        wizard_button.setEnabled(False)
-        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
-        toolbar.addAction(wizard_button)
-
-        toolbar.addWidget(spacer)
-        toolbar.addAction(self.toggle_details)
-        toolbar.addAction(refresh_action)
-        self.addAction(refresh_action)
-        self.addAction(self.toggle_details)
-
-        toggle_ops = QAction("Toggle Operations", self)
-        toggle_ops.setShortcut("Alt+O")
-        toggle_ops.triggered.connect(
-            lambda: self.operations.setVisible(not self.operations.isVisible())
-        )
-        self.addAction(toggle_ops)
-
-        toggle_keybinds = QAction("Keybinds", self)
-        toggle_keybinds.setShortcuts(["Alt+K", "?"])
-        toggle_keybinds.triggered.connect(self._toggle_keybinds)
-        self.addAction(toggle_keybinds)
+        self.topbar = TopBar(self)
+        self.addToolBar(self.topbar)
+        self.topbar.refresh_requested.connect(self.refresh)
+        self.topbar.actions_requested.connect(self._show_actions)
+        self.topbar.details_toggled.connect(self._details_toggled)
+        self.addAction(self.topbar.actions_button)
+        self.addAction(self.topbar.toggle_details)
+        self.addAction(self.topbar.refresh_action)
 
     def refresh(self, message: str | None = None) -> None:
         selected = self._selected_name()
@@ -251,9 +198,7 @@ class MainWindow(QMainWindow):
 
     def _set_details_visible(self, visible: bool) -> None:
         self.details_scroll.setVisible(visible)
-        self.toggle_details.blockSignals(True)
-        self.toggle_details.setChecked(visible)
-        self.toggle_details.blockSignals(False)
+        self.topbar.set_details_checked(visible)
         QTimer.singleShot(0, lambda: self._apply_split(visible))
 
     def _apply_split(self, visible: bool) -> None:
@@ -321,7 +266,7 @@ class MainWindow(QMainWindow):
 
     def _update_context(self, part: Partition | None) -> None:
         self.selected_part = part
-        self.actions_button.setEnabled(part is not None)
+        self.topbar.set_actions_enabled(part is not None)
         if part is None:
             return
         guard = MountGuard()

@@ -1,0 +1,69 @@
+from importlib.metadata import version
+
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
+
+
+class TopBar(QToolBar):
+    """Title, Actions and Wizard centered, Details and refresh right."""
+
+    refresh_requested = Signal()
+    actions_requested = Signal()
+    details_toggled = Signal(bool)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__("Main", parent)
+        self.setMovable(False)
+
+        title_label = QLabel(f"omadisk {version('omadisk')}")
+        title_font = title_label.font()
+        title_font.setBold(True)
+        title_label.setFont(title_font)
+        self.addWidget(title_label)
+        self.addWidget(self._spacer())
+
+        self.actions_button = QAction("Actions", self)
+        self.actions_button.setShortcut("Alt+A")
+        self.actions_button.setEnabled(False)
+        self.actions_button.triggered.connect(
+            lambda checked=False: self.actions_requested.emit()
+        )
+        self.addAction(self.actions_button)
+
+        wizard_button = QAction("Wizard", self)
+        wizard_button.setEnabled(False)
+        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
+        self.addAction(wizard_button)
+
+        self.addWidget(self._spacer())
+
+        self.toggle_details = QAction("Details", self)
+        self.toggle_details.setShortcut("Alt+D")
+        self.toggle_details.setCheckable(True)
+        self.toggle_details.setChecked(True)
+        self.toggle_details.setToolTip("Toggle details pane (Alt+D)")
+        self.toggle_details.toggled.connect(self.details_toggled.emit)
+        self.addAction(self.toggle_details)
+
+        refresh_action = QAction("⟳", self)
+        refresh_action.setToolTip("Refresh (F5)")
+        refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
+        refresh_action.triggered.connect(
+            lambda checked=False: self.refresh_requested.emit()
+        )
+        self.addAction(refresh_action)
+        self.refresh_action = refresh_action
+
+    def _spacer(self) -> QWidget:
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        return spacer
+
+    def set_actions_enabled(self, enabled: bool) -> None:
+        self.actions_button.setEnabled(enabled)
+
+    def set_details_checked(self, checked: bool) -> None:
+        self.toggle_details.blockSignals(True)
+        self.toggle_details.setChecked(checked)
+        self.toggle_details.blockSignals(False)
