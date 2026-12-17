@@ -14,9 +14,9 @@ class ActionsOverlay(QWidget):
 
         panel = QWidget(self)
         panel.setObjectName("actionsPanel")
-        panel.setMinimumWidth(340)
+        panel.setFixedWidth(300)
         self.layout = QVBoxLayout(panel)
-        self.layout.setContentsMargins(20, 18, 20, 18)
+        self.layout.setContentsMargins(16, 14, 16, 14)
         self.layout.setSpacing(8)
         self.title = QLabel("Actions")
         self.title.setObjectName("actionsTitle")
@@ -42,7 +42,7 @@ class ActionsOverlay(QWidget):
         )
         self.setVisible(True)
         self.raise_()
-        self.setFocus()
+        self.buttons.focus_first()
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:

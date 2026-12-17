@@ -1,4 +1,5 @@
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from omadisk.drives import Partition
 
@@ -54,10 +55,36 @@ class ActionButtons(QWidget):
             item = self.layout.takeAt(0)
             if item.widget() is not None:
                 item.widget().deleteLater()
+        glyphs = {
+            "Mount": "\U000f024b",
+            "Unmount": "\U000f024b",
+            "Unlock": "\U000f033e",
+            "Lock": "\U000f033e",
+            "Rename label": "\uf040",
+            "Resize": "\uf065",
+            "Move": "\uf047",
+            "Format": "\uf0a0",
+            "Delete": "\uf1f8",
+            "Create partition": "\uf067",
+            "Eject": "\uf052",
+            "Benchmark": "\uf0e4",
+        }
+        danger_started = False
+        self._buttons: list[QPushButton] = []
         for label, handler, refusal in entries:
-            button = QPushButton(label)
-            button.setObjectName("actionButton")
-            button.setMinimumHeight(38)
+            if label in ("Format", "Delete") and not danger_started:
+                danger_started = True
+                separator = QFrame()
+                separator.setObjectName("actionSeparator")
+                separator.setFrameShape(QFrame.Shape.HLine)
+                self.layout.addWidget(separator)
+            glyph = glyphs.get(label, "")
+            button = QPushButton(f"{glyph}  {label}" if glyph else label)
+            button.setObjectName(
+                "actionDanger" if label in ("Format", "Delete") else "actionButton"
+            )
+            button.setMinimumHeight(42)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             if label == "Benchmark":
                 button.setToolTip("Read-only speed test. Nothing is written.")
             if refusal is not None:
@@ -68,11 +95,20 @@ class ActionButtons(QWidget):
                     lambda checked=False, h=handler: self._pick(h, on_pick)
                 )
             self.layout.addWidget(button)
+            if self._buttons:
+                QWidget.setTabOrder(self._buttons[-1], button)
+            self._buttons.append(button)
             if refusal is not None:
                 reason = QLabel(refusal)
                 reason.setObjectName("actionReason")
                 reason.setWordWrap(True)
                 self.layout.addWidget(reason)
+
+    def focus_first(self) -> None:
+        for button in self._buttons:
+            if button.isEnabled():
+                button.setFocus()
+                return
 
     def _pick(self, handler, on_pick) -> None:
         if on_pick is not None:

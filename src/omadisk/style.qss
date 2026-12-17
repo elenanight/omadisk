@@ -256,3 +256,30 @@ QSpinBox, QDoubleSpinBox {
     min-height: 34px;
     padding: 2px 8px;
 }
+
+#actionDanger {
+    background-color: $lighter_background;
+    color: $accent;
+    border: 1px solid $accent;
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: left;
+    font-size: 14px;
+}
+#actionDanger:hover {
+    background-color: $accent;
+    color: $dark_background;
+}
+#actionDanger:disabled {
+    color: $muted;
+    border-color: $muted;
+}
+#actionSeparator {
+    color: $muted;
+    max-height: 1px;
+    margin: 2px 0;
+}
+
+#actionButton:focus, #actionDanger:focus {
+    border: 2px solid $accent;
+}
