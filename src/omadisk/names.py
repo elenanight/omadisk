@@ -44,6 +44,8 @@ class DriveNames:
         maker = cls.maker(drive.model)
         if maker is not None:
             if drive.transport == "usb":
+                if maker == "USB":
+                    return f"USB drive · /dev/{drive.name}"
                 kind = "USB drive"
             elif drive.kind == "SSD":
                 kind = "SSD"

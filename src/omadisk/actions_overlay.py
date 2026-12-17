@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omadisk.action_buttons import ActionButtons
 
@@ -30,12 +30,14 @@ class ActionsOverlay(QWidget):
         self.buttons = ActionButtons()
         self.layout.addWidget(self.buttons)
         self.panel = panel
-        self.chip = QLabel(panel)
-        self.chip.setObjectName("managedChip")
-        self.chip.setVisible(False)
+        self.chips = QWidget(panel)
+        self.chips_layout = QHBoxLayout(self.chips)
+        self.chips_layout.setContentsMargins(0, 0, 0, 0)
+        self.chips_layout.setSpacing(6)
+        self.chips.setVisible(False)
 
     def show_actions(
-        self, area, title: str, entries: list, chip: str | None = None
+        self, area, title: str, entries: list, chips: list | None = None
     ) -> None:
         self.title.setText(title)
         self.buttons.show_entries(entries, on_pick=lambda: self.setVisible(False))
@@ -46,14 +48,23 @@ class ActionsOverlay(QWidget):
             (area.width() - panel_size.width()) // 2,
             (area.height() - panel_size.height()) // 2,
         )
-        if chip:
-            self.chip.setText(chip)
-            self.chip.adjustSize()
-            self.chip.move(self.panel.width() - self.chip.width() - 14, 12)
-            self.chip.setVisible(True)
-            self.chip.raise_()
+        while self.chips_layout.count():
+            item = self.chips_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        for chip_text in chips or []:
+            chip = QLabel(chip_text)
+            chip.setObjectName("managedChip")
+            self.chips_layout.addWidget(chip)
+        if chips:
+            self.chips.adjustSize()
+            self.chips.move(self.panel.width() - self.chips.width() - 14, 12)
+            self.chips.setVisible(True)
+            self.chips.raise_()
         else:
-            self.chip.setVisible(False)
+            self.chips.setVisible(False)
         self.setVisible(True)
         self.raise_()
         self.buttons.focus_first()

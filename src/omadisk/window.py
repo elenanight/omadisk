@@ -428,7 +428,12 @@ class MainWindow(QMainWindow):
             if drive.removable:
                 entries.append(("Eject", lambda: self._on_eject(drive), None))
             name = DriveNames.friendly(drive)
-            self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
+            self.actions_overlay.show_actions(
+                self.rect(),
+                f"Actions · {name}",
+                entries,
+                chips=["\U000f0553 USB"] if drive.removable else None,
+            )
             return
         entries = [
             (
@@ -461,9 +466,32 @@ class MainWindow(QMainWindow):
             ("Delete", lambda: self.runner.delete(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
-        chip = (
-            "\uf0c1 FSTAB" if MountGuard().fstab_mountpoint(part) is not None else None
+        chips = []
+        if MountGuard().fstab_mountpoint(part) is not None:
+            chips.append("\uf0c1 FSTAB")
+        drives = DriveReader().read()
+        owner = next(
+            (
+                drive
+                for drive in drives
+                if any(p.name == part.name for p in drive.partitions)
+                or drive.name == part.parent_name
+                or any(p.name == part.parent_name for p in drive.partitions)
+            ),
+            None,
         )
+        parent = None
+        if owner is not None:
+            parent = next(
+                (p for p in owner.partitions if p.name == part.parent_name),
+                None,
+            )
+        if part.fstype == "crypto_LUKS" or (
+            parent is not None and parent.fstype == "crypto_LUKS"
+        ):
+            chips.append("\U000f033e ENCRYPTED")
+        if owner is not None and owner.removable:
+            chips.append("\U000f0553 USB")
         self.actions_overlay.show_actions(
-            self.rect(), f"Actions · {name}", entries, chip=chip
+            self.rect(), f"Actions · {name}", entries, chips=chips or None
         )
