@@ -60,9 +60,14 @@ class DiskLayout:
             if child["type"] == "part" and child.get("start") is not None
         ]
 
+    def contains(self, part: Partition) -> bool:
+        return any(s.name == part.name for s in self.segments)
+
     def bounds_mib(self, part: Partition) -> tuple[int, int]:
         """How far left/right the partition can shift, in MiB."""
-        segment = next(s for s in self.segments if s.name == part.name)
+        segment = next((s for s in self.segments if s.name == part.name), None)
+        if segment is None:
+            return (0, 0)
         start = segment.start_sectors * 512
         end = start + segment.size_bytes
         left_edge = 1024 * 1024
@@ -126,8 +131,12 @@ class PartitionMap(QWidget):
             )
         if self.shift_mib != 0:
             segment = next(
-                s for s in self.layout_data.segments if s.name == self.part.name
+                (s for s in self.layout_data.segments if s.name == self.part.name),
+                None,
             )
+            if segment is None:
+                painter.end()
+                return
             ghost_start = segment.start_sectors * 512 + self.shift_mib * 1024 * 1024
             x = self._x(ghost_start, width)
             w = max(3, self._x(ghost_start + segment.size_bytes, width) - x)

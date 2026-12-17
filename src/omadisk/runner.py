@@ -5,7 +5,13 @@ from omadisk.benchmark import BenchmarkWorker
 from omadisk.drives import Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import FormatGuard, LabelGuard, MoveGuard, ResizeGuard
-from omadisk.move_format import FormatDialog, FormatWorker, MoveDialog, MoveWorker
+from omadisk.move_format import (
+    DiskLayout,
+    FormatDialog,
+    FormatWorker,
+    MoveDialog,
+    MoveWorker,
+)
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
 
@@ -113,6 +119,12 @@ class ActionRunner:
         QTimer.singleShot(4000, self._idle_if_no_job)
 
     def move(self, part: Partition) -> None:
+        if part.parent_name is None or not DiskLayout(part.parent_name).contains(part):
+            self.show_status(
+                "This volume lives inside another partition. "
+                "Move the container instead."
+            )
+            return
         dialog = MoveDialog(part, self.parent)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
