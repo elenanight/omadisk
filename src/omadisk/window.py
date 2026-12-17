@@ -468,7 +468,7 @@ class MainWindow(QMainWindow):
         name = part.label or f"/dev/{part.name}"
         chips = []
         if MountGuard().fstab_mountpoint(part) is not None:
-            chips.append("\uf0c1 FSTAB")
+            chips.append("\uf0ce FSTAB")
         drives = DriveReader().read()
         owner = next(
             (
