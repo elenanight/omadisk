@@ -128,3 +128,17 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
 	background: none;
 }
+#keybindsOverlay {
+    background-color: rgba(0, 0, 0, 140);
+}
+#keybindsPanel {
+    background-color: $background;
+    border: 1px solid $accent;
+    border-radius: 10px;
+    padding: 16px 20px;
+}
+#keybindKey {
+    color: $accent;
+    font-family: monospace;
+    font-weight: bold;
+}

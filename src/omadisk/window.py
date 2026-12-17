@@ -24,6 +24,7 @@ from omadisk.details import DetailsPane
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.eject import EjectManager
 from omadisk.icons import Icons
+from omadisk.keybinds import KeybindsOverlay
 from omadisk.labels import LabelManager
 from omadisk.mounts import LabelGuard, MountManager
 from omadisk.operations import OperationsStrip
@@ -95,6 +96,8 @@ class MainWindow(QMainWindow):
         width = self.width()
         self.splitter.setSizes([width * 3 // 4, width // 4])
 
+        self.keybinds = KeybindsOverlay(self)
+
         self.refresh()
         self.watcher = DriveWatcher(self)
         self.watcher.changed.connect(self.refresh)
@@ -134,6 +137,11 @@ class MainWindow(QMainWindow):
             lambda: self.operations.setVisible(not self.operations.isVisible())
         )
         self.addAction(toggle_ops)
+
+        toggle_keybinds = QAction("Keybinds", self)
+        toggle_keybinds.setShortcuts(["Alt+K", "?"])
+        toggle_keybinds.triggered.connect(self._toggle_keybinds)
+        self.addAction(toggle_keybinds)
 
     def refresh(self, message: str | None = None) -> None:
         selected = self._selected_name()
@@ -242,6 +250,13 @@ class MainWindow(QMainWindow):
             "Details pane shown." if checked else "Details pane hidden."
         )
 
+    def _toggle_keybinds(self) -> None:
+        if self.keybinds.isVisible():
+            self.keybinds.setVisible(False)
+        else:
+            self.keybinds.show_over(self.rect())
+            self.status.showMessage("Keybinds shown. Esc closes.")
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         viewport = Viewport.from_width(event.size().width())
@@ -262,6 +277,8 @@ class MainWindow(QMainWindow):
 
         self.tree.setColumnHidden(2, viewport.stacked)
         self.tree.setColumnHidden(3, viewport.stacked)
+        if self.keybinds.isVisible():
+            self.keybinds.show_over(self.rect())
 
     def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
         if current is None:
