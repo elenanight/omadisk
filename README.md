@@ -12,15 +12,26 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 Early, but real. What works today:
 
+### See your disks
+
 - Drive and partition tree, nested volumes included
   (LUKS containers show their unlocked filesystem inside)
+- Friendly drive names — Seagate HDD, USB drive, 512GB SSD —
+  with the full model kept in the details pane
+- SMART health at a glance, °C/°F toggle that persists
+- Auto-refresh when drives appear or vanish; newly plugged
+  removable partitions mount themselves while the app is open
 - Omarchy theme support — follows your active theme automatically,
   scrollbars and dialogs included
+
+### Do one thing safely
+
 - Mount / unmount with plain-words refusals
   (system volumes and fstab mounts explain themselves)
 - LUKS unlock / lock; passphrases go straight to udisks2,
   never stored, logged, or placed on a command line
-- Eject removable drives; internal drives get no eject action
+- Eject removable drives, unmounting first in the same flow;
+  internal drives get no eject action
 - Rename filesystem labels, with per-filesystem length limits
 - Resize filesystem and partition together, with a safety-buffer
   slider (used space + 15%); offline filesystems unmount, check,
@@ -36,11 +47,14 @@ Early, but real. What works today:
 - Delete partitions with a confirm dialog naming the exact
   device; mounted partitions unmount first in the same flow,
   system volumes refuse in plain words
-- Actions overlay per drive or partition (top bar, Alt+A, or
-  right-click the row); Benchmark is a universal top-bar button
-- SMART health at a glance, °C/°F toggle that persists
 - Read-only benchmark with pause, resume, and cancel
-- Auto-refresh when drives appear or vanish
+
+### Flow
+
+- Actions overlay per drive or partition (top bar, Alt+A,
+  Enter, or right-click the row), two-column glyph menu with
+  FSTAB / ENCRYPTED / USB chips; Benchmark is a universal
+  top-bar button
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
 - Full CLI beside the GUI: list, show, mount, eject, smart,
@@ -94,18 +108,6 @@ omadisk format sdc1 ext4 --label Test   # alias: mkfs
 omadisk move sdc1 100        # shift right 100 MiB; negative is left
 omadisk delete sdc2          # alias: rm
 omadisk --test               # run the suite, open the report
-```
-
-`omadisk list` at a glance:
-
-```text
-Seagate HDD · /dev/sda  1.8T
-  Games  /dev/sda1  1.8T  ext4  /mnt/games
-USB drive · /dev/sdc  490M
-  /dev/sdc1  /dev/sdc1  100M  ext4  /run/media/elena/…
-512GB SSD · /dev/nvme0n1  476.9G
-  /dev/nvme0n1p2  /dev/nvme0n1p2  474.9G  crypto_LUKS  -
-    main  /dev/root  474.9G  btrfs  /run/omarchy-boot/top
 ```
 
 How to read the commands:
