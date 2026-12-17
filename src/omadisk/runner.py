@@ -222,9 +222,23 @@ class ActionRunner:
         layout = DiskLayout(drive.name)
         gaps = layout.free_segments()
         if not gaps:
-            self.show_status(
-                f"No free space on /dev/{drive.name} — shrink a partition first."
-            )
+            shrunk = [
+                part
+                for part in drive.partitions
+                if part.fs_size and part.fs_size != part.size
+            ]
+            if shrunk:
+                part = shrunk[0]
+                self.show_status(
+                    f"{part.label or part.name}'s filesystem ({part.fs_size}) is "
+                    f"smaller than its partition ({part.size}). Resize it to "
+                    "the same size once more and the partition catches up, "
+                    "freeing the space."
+                )
+            else:
+                self.show_status(
+                    f"No free space on /dev/{drive.name} — shrink a partition first."
+                )
             return
         offset, free_bytes = max(gaps, key=lambda gap: gap[1])
         dialog = CreatePartitionDialog(drive.name, free_bytes, self.parent)

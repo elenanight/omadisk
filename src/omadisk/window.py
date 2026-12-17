@@ -26,7 +26,7 @@ from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.keybinds import KeybindsOverlay
-from omadisk.mounts import MountGuard, MountManager
+from omadisk.mounts import DriveGuard, MountGuard, MountManager
 from omadisk.operations import OperationsStrip
 from omadisk.runner import ActionRunner
 from omadisk.topbar import TopBar
@@ -303,6 +303,10 @@ class MainWindow(QMainWindow):
             self._on_mount_action(self.selected_part, self.context_verb)
 
     def _on_eject(self, drive: Drive) -> None:
+        refusal = DriveGuard().eject_refusal(drive)
+        if refusal is not None:
+            self.status.showMessage(refusal)
+            return
         result = EjectManager().eject(drive)
         self.refresh(result.message)
         QTimer.singleShot(600, lambda: self.refresh(result.message))
