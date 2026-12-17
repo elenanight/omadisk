@@ -1,7 +1,6 @@
 # omadisk
 
-Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails
-with pausable, chainable operations.
+Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails, pausable and chainable.
 
 Omarchy shouldn't need GNOME to manage a disk. omadisk is a
 native-feeling desktop app that reads your current Omarchy theme,
