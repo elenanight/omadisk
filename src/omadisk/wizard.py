@@ -316,7 +316,10 @@ class WizardDialog(QDialog):
                     continue
                 results[report["step"]] = (report["ok"], report["message"])
             if not results:
-                message = (result.stderr or "Authorization cancelled.").strip()
+                lines = (
+                    (result.stderr or "Authorization cancelled.").strip().splitlines()
+                )
+                message = lines[-1] if lines else "Authorization cancelled."
                 for step in plan_steps:
                     results[step["name"]] = (False, message)
 

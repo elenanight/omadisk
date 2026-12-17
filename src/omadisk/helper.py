@@ -188,8 +188,15 @@ def run_privileged(plan: dict) -> subprocess.CompletedProcess:
     """Invoke the helper under pkexec, once, with the package findable."""
     package_parent = str(Path(__file__).resolve().parent.parent)
     code = (
-        "from omadisk.helper import PrivilegedHelper; "
-        "raise SystemExit(PrivilegedHelper.run())"
+        "import traceback;\n"
+        "try:\n"
+        "    from omadisk.helper import PrivilegedHelper\n"
+        "    raise SystemExit(PrivilegedHelper.run())\n"
+        "except SystemExit:\n"
+        "    raise\n"
+        "except BaseException:\n"
+        "    traceback.print_exc()\n"
+        "    raise SystemExit(1)\n"
     )
     return subprocess.run(
         [
