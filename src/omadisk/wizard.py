@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QPushButton,
     QVBoxLayout,
 )
 
@@ -53,21 +54,11 @@ class WizardDialog(QDialog):
 
         form = QFormLayout()
         self.drive = QComboBox()
-        best_index = 0
-        best_free = -1
-        for index, drive in enumerate(self.drives):
-            layout_free = DiskLayout(drive.name)
-            gaps = layout_free.free_segments()
-            free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
-            self.drive.addItem(
-                f"{DriveNames.friendly(drive)} — {free_mib} MiB free",
-                drive.name,
-            )
-            if free_mib > best_free:
-                best_free = free_mib
-                best_index = index
-        self.drive.setCurrentIndex(best_index)
+        best_free = self._fill_drives()
         form.addRow("On drive:", self.drive)
+        refresh = QPushButton("Refresh drives")
+        refresh.clicked.connect(self._refresh_drives)
+        form.addRow("", refresh)
         self.size = QDoubleSpinBox()
         self.size.setRange(0.1, 4096)
         self.size.setValue(max(0.1, min(10, best_free / 1024)))
@@ -104,6 +95,28 @@ class WizardDialog(QDialog):
         self.label.textChanged.connect(self._refresh_plot)
         self.mountpoint.textChanged.connect(self._refresh_plot)
         self.fstab.toggled.connect(self._refresh_plot)
+        self._refresh_plot()
+
+    def _fill_drives(self) -> int:
+        self.drives = DriveReader().read()
+        self.drive.clear()
+        best_index = 0
+        best_free = -1
+        for index, drive in enumerate(self.drives):
+            gaps = DiskLayout(drive.name).free_segments()
+            free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
+            self.drive.addItem(
+                f"{DriveNames.friendly(drive)} — {free_mib} MiB free",
+                drive.name,
+            )
+            if free_mib > best_free:
+                best_free = free_mib
+                best_index = index
+        self.drive.setCurrentIndex(best_index)
+        return best_free
+
+    def _refresh_drives(self) -> None:
+        self._fill_drives()
         self._refresh_plot()
 
     def _recipe_changed(self, recipe: str) -> None:
