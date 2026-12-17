@@ -1,19 +1,167 @@
+import json
 import subprocess
+from dataclasses import dataclass
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QLabel,
     QLineEdit,
+    QSlider,
     QSpinBox,
     QVBoxLayout,
+    QWidget,
 )
 
 from omadisk.drives import Partition
 from omadisk.mounts import FormatGuard
+from omadisk.theme import Theme
 from omadisk.udisks import UDisks
+
+
+@dataclass
+class DiskSegment:
+    name: str
+    label: str | None
+    start_sectors: int
+    size_bytes: int
+
+
+class DiskLayout:
+    """Reads one disk's partition geometry in bytes and sectors."""
+
+    def __init__(self, disk_name: str) -> None:
+        result = subprocess.run(
+            [
+                "lsblk",
+                "--json",
+                "--bytes",
+                "-o",
+                "NAME,START,SIZE,TYPE,LABEL",
+                f"/dev/{disk_name}",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        disk = json.loads(result.stdout)["blockdevices"][0]
+        self.size_bytes: int = disk["size"]
+        self.segments = [
+            DiskSegment(
+                name=child["name"],
+                label=child.get("label"),
+                start_sectors=child["start"],
+                size_bytes=child["size"],
+            )
+            for child in disk.get("children", [])
+            if child["type"] == "part" and child.get("start") is not None
+        ]
+
+    def bounds_mib(self, part: Partition) -> tuple[int, int]:
+        """How far left/right the partition can shift, in MiB."""
+        segment = next(s for s in self.segments if s.name == part.name)
+        start = segment.start_sectors * 512
+        end = start + segment.size_bytes
+        left_edge = 1024 * 1024
+        right_edge = self.size_bytes
+        for other in self.segments:
+            if other.name == part.name:
+                continue
+            other_start = other.start_sectors * 512
+            other_end = other_start + other.size_bytes
+            if other_end <= start:
+                left_edge = max(left_edge, other_end)
+            if other_start >= end:
+                right_edge = min(right_edge, other_start)
+        mib = 1024 * 1024
+        return -((start - left_edge) // mib), (right_edge - end) // mib
+
+
+class PartitionMap(QWidget):
+    """A GParted-style bar: disk, partitions, and the move ghost."""
+
+    def __init__(self, layout: DiskLayout, part: Partition, parent=None) -> None:
+        super().__init__(parent)
+        self.layout_data = layout
+        self.part = part
+        self.shift_mib = 0
+        self.setMinimumHeight(64)
+
+    def set_shift(self, shift_mib: int) -> None:
+        self.shift_mib = shift_mib
+        self.update()
+
+    def _x(self, byte_offset: int, width: int) -> int:
+        return int(byte_offset / self.layout_data.size_bytes * width)
+
+    def paintEvent(self, event) -> None:
+        theme = Theme.load()
+        painter = QPainter(self)
+        width = self.width()
+        bar_y, bar_h = 18, 28
+        painter.setPen(QColor(theme.muted))
+        painter.setBrush(QColor(theme.dark_background))
+        painter.drawRoundedRect(0, bar_y, width - 1, bar_h, 6, 6)
+        for segment in self.layout_data.segments:
+            start = segment.start_sectors * 512
+            x = self._x(start, width)
+            w = max(3, self._x(start + segment.size_bytes, width) - x)
+            selected = segment.name == self.part.name
+            painter.setBrush(
+                QColor(theme.selection if selected else theme.lighter_background)
+            )
+            painter.setPen(QColor(theme.accent if selected else theme.muted))
+            painter.drawRoundedRect(x, bar_y, w, bar_h, 6, 6)
+            painter.setPen(QColor(theme.foreground))
+            painter.drawText(
+                x + 6,
+                bar_y,
+                max(0, w - 12),
+                bar_h,
+                Qt.AlignmentFlag.AlignVCenter,
+                segment.label or segment.name,
+            )
+        if self.shift_mib != 0:
+            segment = next(
+                s for s in self.layout_data.segments if s.name == self.part.name
+            )
+            ghost_start = segment.start_sectors * 512 + self.shift_mib * 1024 * 1024
+            x = self._x(ghost_start, width)
+            w = max(3, self._x(ghost_start + segment.size_bytes, width) - x)
+            ghost = QColor(theme.accent)
+            ghost.setAlpha(90)
+            painter.setBrush(ghost)
+            painter.setPen(QColor(theme.accent))
+            painter.drawRoundedRect(x, bar_y, w, bar_h, 6, 6)
+        painter.setPen(QColor(theme.muted))
+        painter.drawText(0, 12, "Disk start")
+        painter.drawText(
+            0,
+            12,
+            width,
+            14,
+            Qt.AlignmentFlag.AlignRight,
+            "Disk end",
+        )
+        direction = (
+            "no move"
+            if self.shift_mib == 0
+            else f"{'right' if self.shift_mib > 0 else 'left'} "
+            f"{abs(self.shift_mib):,} MiB"
+        )
+        painter.setPen(QColor(theme.foreground))
+        painter.drawText(
+            0,
+            bar_y + bar_h + 4,
+            width,
+            16,
+            Qt.AlignmentFlag.AlignCenter,
+            direction,
+        )
+        painter.end()
 
 
 class MoveDialog(QDialog):
@@ -31,12 +179,26 @@ class MoveDialog(QDialog):
                 "this can take a long time and must not be interrupted."
             )
         )
+        self.disk_layout = DiskLayout(part.parent_name)
+        self.map = PartitionMap(self.disk_layout, part)
+        layout.addWidget(self.map)
+        low, high = self.disk_layout.bounds_mib(part)
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(low, high)
+        self.slider.setValue(0)
+        layout.addWidget(self.slider)
         self.shift = QSpinBox()
-        self.shift.setRange(-1048576, 1048576)
+        self.shift.setRange(low, high)
         self.shift.setSuffix(" MiB")
         self.shift.setToolTip("Negative moves toward the start of the disk.")
         layout.addWidget(QLabel("Shift by (negative = toward disk start):"))
         layout.addWidget(self.shift)
+        self.slider.valueChanged.connect(self._shift_changed)
+        self.shift.valueChanged.connect(self._shift_changed)
+        if low == 0 and high == 0:
+            layout.addWidget(
+                QLabel("No free space beside it — resize a neighbor first.")
+            )
         self.confirm = QLineEdit()
         self.confirm.setPlaceholderText(f"Type /dev/{part.name} to confirm")
         layout.addWidget(self.confirm)
@@ -47,6 +209,14 @@ class MoveDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def _shift_changed(self, value: int) -> None:
+        for widget in (self.slider, self.shift):
+            if widget.value() != value:
+                widget.blockSignals(True)
+                widget.setValue(value)
+                widget.blockSignals(False)
+        self.map.set_shift(value)
 
     @property
     def shift_mib(self) -> int:
