@@ -55,7 +55,7 @@ class MainWindow(QMainWindow):
         self.details = DetailsPane(
             on_action=self._on_mount_action,
             on_benchmark=self._on_benchmark,
-            on_eject = self._on_eject
+            on_eject=self._on_eject,
         )
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
@@ -102,6 +102,13 @@ class MainWindow(QMainWindow):
         refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         refresh_action.triggered.connect(self.refresh)
 
+        self.toggle_details = QAction("Details", self)
+        self.toggle_details.setShortcut("Alt+D")
+        self.toggle_details.setCheckable(True)
+        self.toggle_details.setChecked(True)
+        self.toggle_details.setToolTip("Toggle details pane (Alt+D)")
+        self.toggle_details.toggled.connect(self._details_toggled)
+
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
@@ -112,13 +119,10 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(title_label)
 
         toolbar.addWidget(spacer)
+        toolbar.addAction(self.toggle_details)
         toolbar.addAction(refresh_action)
         self.addAction(refresh_action)
-
-        toggle_details = QAction("Toggle Details", self)
-        toggle_details.setShortcut("Alt+D")
-        toggle_details.triggered.connect(self._toggle_details)
-        self.addAction(toggle_details)
+        self.addAction(self.toggle_details)
 
         toggle_ops = QAction("Toggle Operations", self)
         toggle_ops.setShortcut("Alt+O")
@@ -205,6 +209,9 @@ class MainWindow(QMainWindow):
 
     def _set_details_visible(self, visible: bool) -> None:
         self.details_scroll.setVisible(visible)
+        self.toggle_details.blockSignals(True)
+        self.toggle_details.setChecked(visible)
+        self.toggle_details.blockSignals(False)
         QTimer.singleShot(0, lambda: self._apply_split(visible))
 
     def _apply_split(self, visible: bool) -> None:
@@ -222,9 +229,12 @@ class MainWindow(QMainWindow):
         else:
             self.splitter.setSizes([width, 0])
 
-    def _toggle_details(self) -> None:
-        self.details_pinned = not self.details_scroll.isVisible()
-        self._set_details_visible(self.details_pinned)
+    def _details_toggled(self, checked: bool) -> None:
+        self.details_pinned = checked
+        self._set_details_visible(checked)
+        self.status.showMessage(
+            "Details pane shown." if checked else "Details pane hidden."
+        )
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -314,8 +324,7 @@ class MainWindow(QMainWindow):
             self.benchmark.wait()
             self.benchmark.deleteLater()
             self.benchmark = None
-        if "cancelled" in message:
-            QTimer.singleShot(4000, self._idle_if_no_job)
+        QTimer.singleShot(4000, self._idle_if_no_job)
 
     def _idle_if_no_job(self) -> None:
         if self.benchmark is None:

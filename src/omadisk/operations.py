@@ -49,12 +49,14 @@ class OperationsStrip(QWidget):
 
     def show_idle(self) -> None:
         self.label.setText("No operations running")
+        self._set_text_dark(False)
         self.bar.setValue(0)
         self.bar.setFormat("Idle")
         self._set_buttons_enabled(False)
 
     def show_job(self, title: str) -> None:
         self.label.setText(title)
+        self._set_text_dark(False)
         self.bar.setValue(0)
         self.bar.setFormat("Starting…")
         self.pause_button.setText("Pause")
@@ -64,6 +66,14 @@ class OperationsStrip(QWidget):
     def set_progress(self, percent: int, text: str) -> None:
         self.bar.setValue(percent)
         self.bar.setFormat(text)
+        self._set_text_dark(percent >= 50)
+
+    def _set_text_dark(self, dark: bool) -> None:
+        if self.bar.property("textDark") == dark:
+            return
+        self.bar.setProperty("textDark", dark)
+        self.bar.style().unpolish(self.bar)
+        self.bar.style().polish(self.bar)
 
     def set_paused(self, paused: bool) -> None:
         self.pause_button.setText("Resume" if paused else "Pause")

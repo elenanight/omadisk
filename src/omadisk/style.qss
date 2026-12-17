@@ -35,6 +35,9 @@ QProgressBar {
 	color: $foreground;
 	height: 18px;
 }
+QProgressBar[textDark="true"] {
+    color: $dark_background;
+}
 QProgressBar::chunk {
 	background-color: $accent;
 	border-radius: 3px;
@@ -47,19 +50,23 @@ QToolBar {
 	spacing: 8px;
 }
 QToolButton {
-	background-color: $lighter_background;
-	color: $foreground;
-	border: 1px solid $muted;
-	border-radius: 4px;
-	padding: 4px 12px;
+    background: transparent;
+    color: $foreground;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 10px;
 }
 QToolButton:hover {
-	border-color: $accent;
-	color: $accent;
+    border: 1px solid $muted;
+}
+QToolButton:checked {
+    background: $accent;
+    color: $dark_background;
+    border: 1px solid $accent;
 }
 QStatusBar {
 	background-color: $dark_background;
-	color: $dark_foreground;
+	color: $accent;
 	border-top: 1px solid $muted;
 }
 QSplitter::handle {
