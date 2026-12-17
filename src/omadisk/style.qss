@@ -171,3 +171,42 @@ QSlider::sub-page:horizontal {
     background: $accent;
     border-radius: 3px;
 }
+#actionsOverlay {
+    background-color: rgba(0, 0, 0, 150);
+}
+#actionsPanel {
+    background-color: $background;
+    border: 1px solid $accent;
+    border-radius: 12px;
+}
+#actionsTitle {
+    color: $foreground;
+    padding-bottom: 6px;
+}
+#actionButton {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: left;
+    font-size: 14px;
+}
+#actionButton:hover {
+    border-color: $accent;
+    color: $accent;
+}
+#actionButton:pressed {
+    background-color: $selection;
+    color: $foreground;
+}
+#actionButton:disabled {
+    background-color: $dark_background;
+    color: $muted;
+    border-color: $dark_foreground;
+}
+#actionReason {
+    color: $muted;
+    font-size: 12px;
+    padding: 0 4px 4px 4px;
+}

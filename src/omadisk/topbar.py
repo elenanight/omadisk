@@ -6,10 +6,11 @@ from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
 
 
 class TopBar(QToolBar):
-    """Title, Actions and Wizard centered, Details and refresh right."""
+    """Title, Actions, Benchmark and Wizard centered, Details right."""
 
     refresh_requested = Signal()
     actions_requested = Signal()
+    benchmark_requested = Signal()
     details_toggled = Signal(bool)
 
     def __init__(self, parent=None) -> None:
@@ -30,6 +31,17 @@ class TopBar(QToolBar):
             lambda checked=False: self.actions_requested.emit()
         )
         self.addAction(self.actions_button)
+
+        self.benchmark_button = QAction("Benchmark", self)
+        self.benchmark_button.setShortcut("Alt+B")
+        self.benchmark_button.setEnabled(False)
+        self.benchmark_button.setToolTip(
+            "Read-only speed test. Nothing is written. (Alt+B)"
+        )
+        self.benchmark_button.triggered.connect(
+            lambda checked=False: self.benchmark_requested.emit()
+        )
+        self.addAction(self.benchmark_button)
 
         wizard_button = QAction("Wizard", self)
         wizard_button.setEnabled(False)
@@ -62,6 +74,7 @@ class TopBar(QToolBar):
 
     def set_actions_enabled(self, enabled: bool) -> None:
         self.actions_button.setEnabled(enabled)
+        self.benchmark_button.setEnabled(enabled)
 
     def set_details_checked(self, checked: bool) -> None:
         self.toggle_details.blockSignals(True)

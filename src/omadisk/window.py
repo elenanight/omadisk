@@ -114,8 +114,10 @@ class MainWindow(QMainWindow):
         self.addToolBar(self.topbar)
         self.topbar.refresh_requested.connect(self.refresh)
         self.topbar.actions_requested.connect(self._show_actions)
+        self.topbar.benchmark_requested.connect(self._benchmark_selected)
         self.topbar.details_toggled.connect(self._details_toggled)
         self.addAction(self.topbar.actions_button)
+        self.addAction(self.topbar.benchmark_button)
         self.addAction(self.topbar.toggle_details)
         self.addAction(self.topbar.refresh_action)
 
@@ -325,6 +327,10 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.status.showMessage(result.message)
 
+    def _benchmark_selected(self) -> None:
+        if self.selected_part is not None:
+            self.runner.benchmark(self.selected_part)
+
     def _show_actions(self) -> None:
         part = self.selected_part
         if part is None:
@@ -337,7 +343,6 @@ class MainWindow(QMainWindow):
             ),
             ("Rename label", lambda: self.runner.rename(part), None),
             ("Resize", lambda: self.runner.resize(part), None),
-            ("Benchmark", lambda: self.runner.benchmark(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
         self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)

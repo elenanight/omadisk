@@ -7,13 +7,17 @@ class ActionsOverlay(QWidget):
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
-        self.setObjectName("keybindsOverlay")
+        self.setObjectName("actionsOverlay")
         self.setVisible(False)
 
         panel = QWidget(self)
-        panel.setObjectName("keybindsPanel")
+        panel.setObjectName("actionsPanel")
+        panel.setMinimumWidth(340)
         self.layout = QVBoxLayout(panel)
+        self.layout.setContentsMargins(20, 18, 20, 18)
+        self.layout.setSpacing(8)
         self.title = QLabel("Actions")
+        self.title.setObjectName("actionsTitle")
         title_font = self.title.font()
         title_font.setPointSize(15)
         title_font.setBold(True)
@@ -30,6 +34,8 @@ class ActionsOverlay(QWidget):
                 item.widget().deleteLater()
         for label, handler, refusal in entries:
             button = QPushButton(label)
+            button.setObjectName("actionButton")
+            button.setMinimumHeight(38)
             if refusal is not None:
                 button.setEnabled(False)
                 button.setToolTip(refusal)
@@ -38,6 +44,7 @@ class ActionsOverlay(QWidget):
             self.layout.addWidget(button)
             if refusal is not None:
                 reason = QLabel(refusal)
+                reason.setObjectName("actionReason")
                 reason.setWordWrap(True)
                 self.layout.addWidget(reason)
         self.setGeometry(area)
