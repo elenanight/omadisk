@@ -251,3 +251,8 @@ QSlider::sub-page:horizontal {
     border: 2px solid $accent;
     color: $foreground;
 }
+
+QSpinBox, QDoubleSpinBox {
+    min-height: 34px;
+    padding: 2px 8px;
+}

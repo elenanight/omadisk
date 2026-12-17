@@ -261,10 +261,9 @@ class TestFormatGuard:
         part = PartitionFactory.make(
             mountpoint="/mnt/games", mountpoints=["/mnt/games"]
         )
-        refusal = FormatGuard().format_refusal(part, "ext4", f"/dev/{part.name}")
+        refusal = FormatGuard().format_refusal(part, "ext4")
         assert "Unmount" in refusal
 
-    def test_typed_confirmation_required(self):
+    def test_unmounted_partition_can_format(self):
         part = PartitionFactory.make(mountpoint=None, mountpoints=[])
-        assert FormatGuard().format_refusal(part, "ext4", "yes") is not None
-        assert FormatGuard().format_refusal(part, "ext4", f"/dev/{part.name}") is None
+        assert FormatGuard().format_refusal(part, "ext4") is None

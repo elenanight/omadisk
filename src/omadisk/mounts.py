@@ -251,7 +251,7 @@ class FormatGuard:
         "ntfs",
     )
 
-    def format_refusal(self, part: Partition, fstype: str, confirm: str) -> str | None:
+    def format_refusal(self, part: Partition, fstype: str) -> str | None:
         mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
         if mountpoints:
             return "Unmount it before formatting."
@@ -259,6 +259,4 @@ class FormatGuard:
             return "Lock it before formatting the encrypted container."
         if fstype not in self.FILESYSTEMS:
             return f"{fstype} cannot be created here."
-        if confirm.strip() != f"/dev/{part.name}":
-            return f"Type /dev/{part.name} exactly to confirm."
         return None

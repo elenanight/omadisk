@@ -145,10 +145,16 @@ class ActionRunner:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         refusal = MoveGuard().move_refusal(part, dialog.shift_mib)
-        if refusal is None and dialog.confirmed.strip() != f"/dev/{part.name}":
-            refusal = f"Type /dev/{part.name} exactly to confirm."
         if refusal is not None:
             self.show_status(refusal)
+            return
+        if not self._confirm(
+            "Confirm move",
+            f"Move {part.label or part.name} (/dev/{part.name}, {part.size}) "
+            f"{dialog.shift_mib:+} MiB on /dev/{part.parent_name}?\n\n"
+            "Every block is copied. Do not interrupt it.",
+            "Move",
+        ):
             return
         self._run_job(
             MoveWorker(part, dialog.shift_mib, self.parent),
@@ -159,16 +165,40 @@ class ActionRunner:
         dialog = FormatDialog(part, self.parent)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        refusal = FormatGuard().format_refusal(
-            part, dialog.chosen_fstype, dialog.confirmed
-        )
+        refusal = FormatGuard().format_refusal(part, dialog.chosen_fstype)
         if refusal is not None:
             self.show_status(refusal)
+            return
+        if not self._confirm(
+            "Confirm format",
+            f"Format {part.label or part.name} (/dev/{part.name}, {part.size}) "
+            f"as {dialog.chosen_fstype}"
+            + (f" labeled {dialog.chosen_label}" if dialog.chosen_label else "")
+            + "?\n\nEverything on it is erased. This cannot be undone.",
+            "Format",
+        ):
             return
         self._run_job(
             FormatWorker(part, dialog.chosen_fstype, dialog.chosen_label, self.parent),
             f"Formatting /dev/{part.name} as {dialog.chosen_fstype}",
         )
+
+    def _confirm(self, title: str, summary: str, ok_text: str) -> bool:
+        dialog = QDialog(self.parent)
+        dialog.setWindowTitle(title)
+        dialog.setMinimumWidth(400)
+        layout = QVBoxLayout(dialog)
+        label = QLabel(summary)
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
+        )
+        DialogButtons.theme(buttons, ok_text)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def _run_job(self, worker, title: str) -> None:
         self.job_worker = worker

@@ -211,9 +211,6 @@ class MoveDialog(QDialog):
             layout.addWidget(
                 QLabel("No free space beside it — resize a neighbor first.")
             )
-        self.confirm = QLineEdit()
-        self.confirm.setPlaceholderText(f"Type /dev/{part.name} to confirm")
-        layout.addWidget(self.confirm)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
@@ -233,10 +230,6 @@ class MoveDialog(QDialog):
     @property
     def shift_mib(self) -> int:
         return self.shift.value()
-
-    @property
-    def confirmed(self) -> str:
-        return self.confirm.text()
 
 
 class FormatDialog(QDialog):
@@ -281,9 +274,6 @@ class FormatDialog(QDialog):
         self.label.setPlaceholderText("New label")
         layout.addWidget(QLabel("Label:"))
         layout.addWidget(self.label)
-        self.confirm = QLineEdit()
-        self.confirm.setPlaceholderText(f"Type /dev/{part.name} to confirm")
-        layout.addWidget(self.confirm)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
@@ -299,10 +289,6 @@ class FormatDialog(QDialog):
     @property
     def chosen_label(self) -> str:
         return self.label.text().strip()
-
-    @property
-    def confirmed(self) -> str:
-        return self.confirm.text()
 
 
 class MoveWorker(QThread):
