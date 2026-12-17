@@ -105,10 +105,12 @@ class WizardDialog(QDialog):
         best_index = 0
         best_free = -1
         for index, drive in enumerate(self.drives):
-            gaps = DiskLayout(drive.name).free_segments()
+            layout = DiskLayout(drive.name)
+            gaps = layout.free_segments()
             free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
+            table = (layout.table_type or "blank").upper()
             self.drive.addItem(
-                f"{DriveNames.friendly(drive)} — {free_mib} MiB free",
+                f"{DriveNames.friendly(drive)} — {table} — {free_mib} MiB free",
                 drive.name,
             )
             if free_mib > best_free:
@@ -148,6 +150,8 @@ class WizardDialog(QDialog):
             return None
         mountpoint = self.mountpoint.text().strip()
         layout = DiskLayout(drive_name)
+        if layout.table_type == "dos" and layout.size_bytes > 2 * 1024**4:
+            return None  # MBR cannot address past 2 TiB
         gaps = layout.free_segments()
         if not gaps:
             return None
@@ -161,7 +165,7 @@ class WizardDialog(QDialog):
                 drive_name,
                 offset,
                 size_mib * 1024 * 1024,
-                layout.table_type,
+                layout.table_type or "gpt",
                 fstype,
                 label,
             )
@@ -270,7 +274,43 @@ class WizardDialog(QDialog):
             )
             return True, f"Mounted at {mountpoint}, owned by {owner}."
 
-        steps = [
+        steps = []
+        if not layout.table_type:
+
+            def initialize() -> tuple[bool, str]:
+                from omadisk.udisks import UDisks
+
+                path = UDisks.object_path(drive_name)
+                result = subprocess.run(
+                    [
+                        "busctl",
+                        "call",
+                        "org.freedesktop.UDisks2",
+                        path,
+                        "org.freedesktop.UDisks2.Block",
+                        "Format",
+                        "sa{sv}",
+                        "gpt",
+                        "0",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                return result.returncode == 0, (
+                    f"Initialized /dev/{drive_name} with a GPT table."
+                    if result.returncode == 0
+                    else (result.stderr or result.stdout).strip()
+                )
+
+            steps.append(
+                ChainStep(
+                    "Initialize partition table",
+                    f"GPT on /dev/{drive_name} (blank drive)",
+                    initialize,
+                )
+            )
+        steps += [
             ChainStep(
                 "Create partition",
                 f"{size_mib} MiB {fstype} labeled {label} on /dev/{drive_name}",
