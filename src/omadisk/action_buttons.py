@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QPushButton, QWidget
 
 from omadisk.drives import Partition
 
@@ -68,6 +68,9 @@ class ActionButtons(QWidget):
             "Create partition": "\uf067",
             "Eject": "\uf052",
             "Benchmark": "\uf0e4",
+            "Detach": "\uf052",
+            "Detach and delete file": "\uf1f8",
+            "Release from fstab": "\uf0ce",
         }
         danger_started = False
         self._buttons: list[QPushButton] = []
@@ -85,11 +88,16 @@ class ActionButtons(QWidget):
                 self.layout.addWidget(separator, row, 0, 1, 2)
                 row += 1
             glyph = glyphs.get(label, "")
-            button = QPushButton(f"{glyph}  {label}" if glyph else label)
+            caption = f"{glyph}  {label}" if glyph else label
+            if refusal is not None:
+                caption = f"{caption}\n{refusal}"
+            button = QPushButton(caption)
             button.setObjectName(
-                "actionDanger" if label in ("Format", "Delete") else "actionButton"
+                "actionDanger"
+                if label in ("Format", "Delete", "Detach and delete file")
+                else "actionButton"
             )
-            button.setMinimumHeight(42)
+            button.setMinimumHeight(64 if refusal else 46)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             if label == "Benchmark":
                 button.setToolTip("Read-only speed test. Nothing is written.")
@@ -107,15 +115,6 @@ class ActionButtons(QWidget):
             column += 1
             if column > 1:
                 column = 0
-                row += 1
-            if refusal is not None:
-                if column:
-                    row += 1
-                    column = 0
-                reason = QLabel(refusal)
-                reason.setObjectName("actionReason")
-                reason.setWordWrap(True)
-                self.layout.addWidget(reason, row, 0, 1, 2)
                 row += 1
 
     def focus_first(self) -> None:

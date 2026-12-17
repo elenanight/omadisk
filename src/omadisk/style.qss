@@ -204,6 +204,7 @@ QSlider::sub-page:horizontal {
     background-color: $dark_background;
     color: $muted;
     border-color: $dark_foreground;
+    font-size: 11px;
 }
 #actionReason {
     color: $muted;
