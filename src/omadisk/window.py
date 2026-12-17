@@ -27,7 +27,7 @@ from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.keybinds import KeybindsOverlay
 from omadisk.labels import LabelManager
-from omadisk.mounts import LabelGuard, MountManager, ResizeGuard
+from omadisk.mounts import LabelGuard, MountGuard, MountManager, ResizeGuard
 from omadisk.operations import OperationsStrip
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
@@ -76,6 +76,8 @@ class MainWindow(QMainWindow):
         self.details_scroll.setMinimumWidth(280)
         self.details_scroll.setMaximumWidth(420)
 
+        self.context_verb = "mount"
+
         self.operations = OperationsStrip()
         self.benchmark: BenchmarkWorker | None = None
         self.resize_worker: ResizeWorker | None = None
@@ -110,7 +112,8 @@ class MainWindow(QMainWindow):
         toolbar = self.addToolBar("Main")
         toolbar.setMovable(False)
 
-        refresh_action = QAction("Refresh", self)
+        refresh_action = QAction("⟳", self)
+        refresh_action.setToolTip("Refresh (F5)")
         refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         refresh_action.triggered.connect(lambda checked=False: self.refresh())
 
@@ -129,6 +132,38 @@ class MainWindow(QMainWindow):
         title_font.setBold(True)
         title_label.setFont(title_font)
         toolbar.addWidget(title_label)
+
+        left_spacer = QWidget()
+        left_spacer.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        toolbar.addWidget(left_spacer)
+
+        self.context_actions: dict[str, QAction] = {}
+        for key, label in (
+            ("primary", "Mount"),
+            ("rename", "Rename"),
+            ("resize", "Resize"),
+            ("benchmark", "Benchmark"),
+        ):
+            action = QAction(label, self)
+            action.setEnabled(False)
+            toolbar.addAction(action)
+            self.context_actions[key] = action
+        self.selected_part: Partition | None = None
+
+        self.context_actions["rename"].triggered.connect(
+            lambda: self._on_rename(self.selected_part) if self.selected_part else None
+        )
+        self.context_actions["resize"].triggered.connect(
+            lambda: self._on_resize(self.selected_part) if self.selected_part else None
+        )
+        self.context_actions["benchmark"].triggered.connect(
+            lambda: (
+                self._on_benchmark(self.selected_part) if self.selected_part else None
+            )
+        )
+        self.context_actions["primary"].triggered.connect(self._context_primary)
 
         toolbar.addWidget(spacer)
         toolbar.addAction(self.toggle_details)
@@ -291,8 +326,37 @@ class MainWindow(QMainWindow):
         data = current.data(0, Qt.ItemDataRole.UserRole)
         if isinstance(data, Drive):
             self.details.show_drive(data)
+            self._update_context(None)
         elif isinstance(data, Partition):
             self.details.show_partition(data)
+            self._update_context(data)
+
+    def _update_context(self, part: Partition | None) -> None:
+        self.selected_part = part
+        for action in self.context_actions.values():
+            action.setEnabled(part is not None)
+            action.setToolTip("")
+        if part is None:
+            return
+        guard = MountGuard()
+        if part.fstype == "crypto_LUKS":
+            verb = "lock" if part.children else "unlock"
+            refusal = guard.lock_refusal(part) if part.children else None
+        elif part.mountpoint is not None:
+            verb = "unmount"
+            refusal = guard.unmount_refusal(part)
+        else:
+            verb = "mount"
+            refusal = guard.mount_refusal(part)
+        self.context_verb = verb
+        primary = self.context_actions["primary"]
+        primary.setText(verb.capitalize())
+        primary.setEnabled(refusal is None)
+        primary.setToolTip(refusal or "")
+
+    def _context_primary(self) -> None:
+        if self.selected_part is not None:
+            self._on_mount_action(self.selected_part, self.context_verb)
 
     def _on_eject(self, drive: Drive) -> None:
         result = EjectManager().eject(drive)
