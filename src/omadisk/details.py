@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from omadisk.drives import Drive, Partition
 from omadisk.icons import Icons
+from omadisk.names import DriveNames
 from omadisk.settings import Settings
 from omadisk.smart import SmartReader
 
@@ -29,8 +30,9 @@ class DetailsPane(QWidget):
 
     def show_drive(self, drive: Drive) -> None:
         self._clear()
-        self.title.setText(drive.model or drive.name)
+        self.title.setText(DriveNames.short(drive))
         self.form.addRow("Device", QLabel(f"/dev/{drive.name}"))
+        self.form.addRow("Model", QLabel(drive.model or "—"))
         self.form.addRow("Size", QLabel(drive.size))
         self.form.addRow("Kind", QLabel(drive.kind))
         self.form.addRow("Connection", QLabel(drive.transport or "—"))

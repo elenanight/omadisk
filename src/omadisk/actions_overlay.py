@@ -14,7 +14,7 @@ class ActionsOverlay(QWidget):
 
         panel = QWidget(self)
         panel.setObjectName("actionsPanel")
-        panel.setFixedWidth(300)
+        panel.setFixedWidth(460)
         self.layout = QVBoxLayout(panel)
         self.layout.setContentsMargins(16, 14, 16, 14)
         self.layout.setSpacing(8)
@@ -25,6 +25,7 @@ class ActionsOverlay(QWidget):
         title_font.setBold(True)
         self.title.setFont(title_font)
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title.setWordWrap(True)
         self.layout.addWidget(self.title)
         self.buttons = ActionButtons()
         self.layout.addWidget(self.buttons)

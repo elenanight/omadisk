@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QWidget
 
 from omadisk.drives import Partition
 
@@ -20,7 +20,7 @@ class ActionButtons(QWidget):
         self.on_rename = on_rename
         self.on_resize = on_resize
         self.on_benchmark = on_benchmark
-        self.layout = QVBoxLayout(self)
+        self.layout = QGridLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(8)
 
@@ -71,13 +71,19 @@ class ActionButtons(QWidget):
         }
         danger_started = False
         self._buttons: list[QPushButton] = []
+        row = 0
+        column = 0
         for label, handler, refusal in entries:
             if label in ("Format", "Delete") and not danger_started:
                 danger_started = True
+                if column:
+                    row += 1
+                    column = 0
                 separator = QFrame()
                 separator.setObjectName("actionSeparator")
                 separator.setFrameShape(QFrame.Shape.HLine)
-                self.layout.addWidget(separator)
+                self.layout.addWidget(separator, row, 0, 1, 2)
+                row += 1
             glyph = glyphs.get(label, "")
             button = QPushButton(f"{glyph}  {label}" if glyph else label)
             button.setObjectName(
@@ -94,15 +100,23 @@ class ActionButtons(QWidget):
                 button.clicked.connect(
                     lambda checked=False, h=handler: self._pick(h, on_pick)
                 )
-            self.layout.addWidget(button)
+            self.layout.addWidget(button, row, column)
             if self._buttons:
                 QWidget.setTabOrder(self._buttons[-1], button)
             self._buttons.append(button)
+            column += 1
+            if column > 1:
+                column = 0
+                row += 1
             if refusal is not None:
+                if column:
+                    row += 1
+                    column = 0
                 reason = QLabel(refusal)
                 reason.setObjectName("actionReason")
                 reason.setWordWrap(True)
-                self.layout.addWidget(reason)
+                self.layout.addWidget(reason, row, 0, 1, 2)
+                row += 1
 
     def focus_first(self) -> None:
         for button in self._buttons:

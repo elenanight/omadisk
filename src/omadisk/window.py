@@ -27,6 +27,7 @@ from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.keybinds import KeybindsOverlay
 from omadisk.mounts import DriveGuard, MountGuard, MountManager
+from omadisk.names import DriveNames
 from omadisk.operations import OperationsStrip
 from omadisk.runner import ActionRunner
 from omadisk.topbar import TopBar
@@ -166,7 +167,7 @@ class MainWindow(QMainWindow):
                 part.name for drive in drives for part in drive.partitions
             }
         for drive in drives:
-            label = drive.model or drive.name
+            label = DriveNames.short(drive)
             top = QTreeWidgetItem(
                 [
                     f"{Icons.for_drive(drive)}  {label}  (/dev/{drive.name})",
@@ -426,7 +427,7 @@ class MainWindow(QMainWindow):
             ]
             if drive.removable:
                 entries.append(("Eject", lambda: self._on_eject(drive), None))
-            name = drive.model or f"/dev/{drive.name}"
+            name = DriveNames.friendly(drive)
             self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
             return
         entries = [
