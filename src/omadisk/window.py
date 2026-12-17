@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omadisk.actions_overlay import ActionsOverlay
 from omadisk.benchmark import BenchmarkWorker
 from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
@@ -103,6 +104,7 @@ class MainWindow(QMainWindow):
         width = self.width()
         self.splitter.setSizes([width * 3 // 4, width // 4])
 
+        self.actions_overlay = ActionsOverlay(self)
         self.keybinds = KeybindsOverlay(self)
 
         self.refresh()
@@ -139,31 +141,17 @@ class MainWindow(QMainWindow):
         )
         toolbar.addWidget(left_spacer)
 
-        self.context_actions: dict[str, QAction] = {}
-        for key, label in (
-            ("primary", "Mount"),
-            ("rename", "Rename"),
-            ("resize", "Resize"),
-            ("benchmark", "Benchmark"),
-        ):
-            action = QAction(label, self)
-            action.setEnabled(False)
-            toolbar.addAction(action)
-            self.context_actions[key] = action
-        self.selected_part: Partition | None = None
+        self.actions_button = QAction("Actions", self)
+        self.actions_button.setShortcut("Alt+A")
+        self.actions_button.setEnabled(False)
+        self.actions_button.triggered.connect(self._show_actions)
+        toolbar.addAction(self.actions_button)
+        self.addAction(self.actions_button)
 
-        self.context_actions["rename"].triggered.connect(
-            lambda: self._on_rename(self.selected_part) if self.selected_part else None
-        )
-        self.context_actions["resize"].triggered.connect(
-            lambda: self._on_resize(self.selected_part) if self.selected_part else None
-        )
-        self.context_actions["benchmark"].triggered.connect(
-            lambda: (
-                self._on_benchmark(self.selected_part) if self.selected_part else None
-            )
-        )
-        self.context_actions["primary"].triggered.connect(self._context_primary)
+        wizard_button = QAction("Wizard", self)
+        wizard_button.setEnabled(False)
+        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
+        toolbar.addAction(wizard_button)
 
         toolbar.addWidget(spacer)
         toolbar.addAction(self.toggle_details)
@@ -333,9 +321,7 @@ class MainWindow(QMainWindow):
 
     def _update_context(self, part: Partition | None) -> None:
         self.selected_part = part
-        for action in self.context_actions.values():
-            action.setEnabled(part is not None)
-            action.setToolTip("")
+        self.actions_button.setEnabled(part is not None)
         if part is None:
             return
         guard = MountGuard()
@@ -349,10 +335,7 @@ class MainWindow(QMainWindow):
             verb = "mount"
             refusal = guard.mount_refusal(part)
         self.context_verb = verb
-        primary = self.context_actions["primary"]
-        primary.setText(verb.capitalize())
-        primary.setEnabled(refusal is None)
-        primary.setToolTip(refusal or "")
+        self.context_refusal = refusal
 
     def _context_primary(self) -> None:
         if self.selected_part is not None:
@@ -475,3 +458,20 @@ class MainWindow(QMainWindow):
     def _idle_if_no_job(self) -> None:
         if self.benchmark is None:
             self.operations.show_idle()
+
+    def _show_actions(self) -> None:
+        part = self.selected_part
+        if part is None:
+            return
+        entries = [
+            (
+                self.context_verb.capitalize(),
+                lambda: self._on_mount_action(part, self.context_verb),
+                self.context_refusal,
+            ),
+            ("Rename label", lambda: self._on_rename(part), None),
+            ("Resize", lambda: self._on_resize(part), None),
+            ("Benchmark", lambda: self._on_benchmark(part), None),
+        ]
+        name = part.label or f"/dev/{part.name}"
+        self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)

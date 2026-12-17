@@ -57,12 +57,21 @@ QToolButton {
     padding: 4px 10px;
 }
 QToolButton:hover {
-    border: 1px solid $muted;
+    background: $lighter_background;
+    border: 1px solid $accent;
+    color: $foreground;
 }
 QToolButton:checked {
     background: $accent;
     color: $dark_background;
     border: 1px solid $accent;
+}
+QToolButton:pressed {
+    background: $selection;
+}
+QToolButton:disabled {
+    color: $muted;
+    border: 1px solid transparent;
 }
 QStatusBar {
 	background-color: $dark_background;
