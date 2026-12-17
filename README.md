@@ -76,6 +76,12 @@ What's coming:
     copy-paste with progress, verify, and eject in the chain
   - "Make an ISO from this disk" and "Mount this ISO like a
     drive" — image out, image in, the way Windows had it
+  - "Build me a Keeper partition" — a named vault partition
+    for ISOs, virtual disks, and VM images
+- Keeper: the fourth top-bar category, after the wizard —
+  the shelf over your Keeper partition, mounting images like
+  drives and ejecting them back; the vault itself can be
+  LUKS-sealed. Actions, Wizard, Benchmark, Keeper.
 - Later, separately: a bar companion QML plugin for drive
   health at a glance — a thin face over the CLI, not packaged
   with the app
