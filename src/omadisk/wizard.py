@@ -189,8 +189,6 @@ class WizardDialog(QDialog):
             return ok, message
 
         def ensure_label() -> tuple[bool, str]:
-            if state.get("label") == label:
-                return True, f"Label {label} in place."
             from omadisk.labels import LabelManager
 
             device = state.get("device", "").removeprefix("/dev/")
