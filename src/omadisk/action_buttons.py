@@ -1,17 +1,10 @@
-from PySide6.QtWidgets import (
-    QGridLayout,
-    QLabel,
-    QPushButton,
-    QSizePolicy,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from omadisk.drives import Partition
 
 
 class ActionButtons(QWidget):
-    """Primary action plus tools grid for the selected partition."""
+    """The one renderer for partition actions, wherever they appear."""
 
     def __init__(
         self,
@@ -26,48 +19,62 @@ class ActionButtons(QWidget):
         self.on_rename = on_rename
         self.on_resize = on_resize
         self.on_benchmark = on_benchmark
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        self.primary = QPushButton()
-        self.reason = QLabel()
-        self.reason.setWordWrap(True)
-        layout.addWidget(self.primary)
-        layout.addWidget(self.reason)
-        self.tools = QGridLayout()
-        self._primary_connected = False
-        layout.addLayout(self.tools)
+        self.layout = QVBoxLayout(self)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(8)
 
     def show_partition(self, part: Partition, action: str, refusal: str | None) -> None:
-        self.primary.setText(action.capitalize())
-        self.primary.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.primary.setEnabled(refusal is None)
-        self.reason.setText(refusal or "")
-        self.reason.setVisible(refusal is not None)
-        if self._primary_connected:
-            self.primary.clicked.disconnect()
-            self._primary_connected = False
-        if refusal is None:
-            self.primary.clicked.connect(
-                lambda: self.on_action(part, action) if self.on_action else None
-            )
-            self._primary_connected = True
-        while self.tools.count():
-            item = self.tools.takeAt(0)
+        self.show_entries(
+            [
+                (
+                    action.capitalize(),
+                    lambda: self.on_action(part, action) if self.on_action else None,
+                    refusal,
+                ),
+                (
+                    "Rename label",
+                    lambda: self.on_rename(part) if self.on_rename else None,
+                    None,
+                ),
+                (
+                    "Resize",
+                    lambda: self.on_resize(part) if self.on_resize else None,
+                    None,
+                ),
+                (
+                    "Benchmark",
+                    lambda: self.on_benchmark(part) if self.on_benchmark else None,
+                    None,
+                ),
+            ]
+        )
+
+    def show_entries(self, entries: list, on_pick=None) -> None:
+        while self.layout.count():
+            item = self.layout.takeAt(0)
             if item.widget() is not None:
                 item.widget().deleteLater()
-        rename_button = QPushButton("Rename label")
-        rename_button.clicked.connect(
-            lambda: self.on_rename(part) if self.on_rename else None
-        )
-        resize_button = QPushButton("Resize")
-        resize_button.clicked.connect(
-            lambda: self.on_resize(part) if self.on_resize else None
-        )
-        benchmark = QPushButton("Benchmark")
-        benchmark.setToolTip("Read-only speed test. Nothing is written.")
-        benchmark.clicked.connect(
-            lambda: self.on_benchmark(part) if self.on_benchmark else None
-        )
-        self.tools.addWidget(rename_button, 0, 0)
-        self.tools.addWidget(resize_button, 0, 1)
-        self.tools.addWidget(benchmark, 1, 0)
+        for label, handler, refusal in entries:
+            button = QPushButton(label)
+            button.setObjectName("actionButton")
+            button.setMinimumHeight(38)
+            if label == "Benchmark":
+                button.setToolTip("Read-only speed test. Nothing is written.")
+            if refusal is not None:
+                button.setEnabled(False)
+                button.setToolTip(refusal)
+            else:
+                button.clicked.connect(
+                    lambda checked=False, h=handler: self._pick(h, on_pick)
+                )
+            self.layout.addWidget(button)
+            if refusal is not None:
+                reason = QLabel(refusal)
+                reason.setObjectName("actionReason")
+                reason.setWordWrap(True)
+                self.layout.addWidget(reason)
+
+    def _pick(self, handler, on_pick) -> None:
+        if on_pick is not None:
+            on_pick()
+        handler()

@@ -17,7 +17,7 @@ class ActionRunner:
         self.refresh = refresh
         self.show_status = show_status
         self.parent = parent
-        self.benchmark: BenchmarkWorker | None = None
+        self.benchmark_worker: BenchmarkWorker | None = None
         self.resize_worker: ResizeWorker | None = None
 
     def rename(self, part: Partition) -> None:
@@ -75,39 +75,41 @@ class ActionRunner:
         self.refresh(message)
 
     def benchmark(self, part: Partition) -> None:
-        if self.benchmark is not None:
+        if self.benchmark_worker is not None:
             self.show_status("A benchmark is already running.")
             return
-        self.benchmark = BenchmarkWorker(part.path or f"/dev/{part.name}", self.parent)
-        self.benchmark.progress.connect(self.operations.set_progress)
-        self.benchmark.finished_ok.connect(self._benchmark_done)
-        self.benchmark.failed.connect(self._benchmark_done)
+        self.benchmark_worker = BenchmarkWorker(
+            part.path or f"/dev/{part.name}", self.parent
+        )
+        self.benchmark_worker.progress.connect(self.operations.set_progress)
+        self.benchmark_worker.finished_ok.connect(self._benchmark_done)
+        self.benchmark_worker.failed.connect(self._benchmark_done)
         self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
-        self.benchmark.start()
+        self.benchmark_worker.start()
 
     def toggle_benchmark_pause(self) -> None:
-        if self.benchmark is None:
+        if self.benchmark_worker is None:
             return
-        if self.benchmark.paused:
-            self.benchmark.resume()
+        if self.benchmark_worker.paused:
+            self.benchmark_worker.resume()
             self.operations.set_paused(False)
         else:
-            self.benchmark.pause()
+            self.benchmark_worker.pause()
             self.operations.set_paused(True)
 
     def cancel_benchmark(self) -> None:
-        if self.benchmark is not None:
-            self.benchmark.cancel()
+        if self.benchmark_worker is not None:
+            self.benchmark_worker.cancel()
 
     def _benchmark_done(self, message: str) -> None:
         self.operations.show_result(message)
         self.show_status(message)
-        if self.benchmark is not None:
-            self.benchmark.wait()
-            self.benchmark.deleteLater()
-            self.benchmark = None
+        if self.benchmark_worker is not None:
+            self.benchmark_worker.wait()
+            self.benchmark_worker.deleteLater()
+            self.benchmark_worker = None
         QTimer.singleShot(4000, self._idle_if_no_job)
 
     def _idle_if_no_job(self) -> None:
-        if self.benchmark is None:
+        if self.benchmark_worker is None:
             self.operations.show_idle()
