@@ -432,7 +432,7 @@ class MainWindow(QMainWindow):
                 self.rect(),
                 f"Actions · {name}",
                 entries,
-                chips=["\U000f0553 USB"] if drive.removable else None,
+                chips=["\U000f0553  USB"] if drive.removable else None,
             )
             return
         entries = [
@@ -468,7 +468,7 @@ class MainWindow(QMainWindow):
         name = part.label or f"/dev/{part.name}"
         chips = []
         if MountGuard().fstab_mountpoint(part) is not None:
-            chips.append("\uf0ce FSTAB")
+            chips.append("\uf0ce  FSTAB")
         drives = DriveReader().read()
         owner = next(
             (
@@ -489,9 +489,9 @@ class MainWindow(QMainWindow):
         if part.fstype == "crypto_LUKS" or (
             parent is not None and parent.fstype == "crypto_LUKS"
         ):
-            chips.append("\U000f033e ENCRYPTED")
+            chips.append("\U000f033e  ENCRYPTED")
         if owner is not None and owner.removable:
-            chips.append("\U000f0553 USB")
+            chips.append("\U000f0553  USB")
         self.actions_overlay.show_actions(
             self.rect(), f"Actions · {name}", entries, chips=chips or None
         )
