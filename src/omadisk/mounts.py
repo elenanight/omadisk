@@ -191,7 +191,7 @@ class MountManager:
                 return MountResult(True, f"{verb} {fstab_mount} (fstab).")
             return MountResult(False, (result.stderr or result.stdout).strip())
         result = subprocess.run(
-            ["udisksctl", action, "-b", f"/dev/{part.name}", "--no-user-interaction"],
+            ["udisksctl", action, "-b", f"/dev/{part.name}"],
             capture_output=True,
             text=True,
             check=False,
@@ -209,7 +209,10 @@ class MountManager:
                 "open files or a running program. Close them and try again."
             )
         if "NotAuthorized" in text or "authentication" in text.lower():
-            return "This needs administrator approval, which omadisk cannot give yet."
+            return (
+                "Administrator approval was not given, "
+                "so the mount did not happen."
+            )
         if "AlreadyMounted" in text:
             return "This partition is already mounted."
         if "NotMounted" in text:
