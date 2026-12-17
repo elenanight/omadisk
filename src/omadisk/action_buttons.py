@@ -1,3 +1,5 @@
+import textwrap
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QPushButton, QWidget
 
@@ -90,14 +92,15 @@ class ActionButtons(QWidget):
             glyph = glyphs.get(label, "")
             caption = f"{glyph}  {label}" if glyph else label
             if refusal is not None:
-                caption = f"{caption}\n{refusal}"
+                wrapped = "\n".join(textwrap.wrap(refusal, width=30))
+                caption = f"{caption}\n{wrapped}"
             button = QPushButton(caption)
             button.setObjectName(
                 "actionDanger"
                 if label in ("Format", "Delete", "Detach and delete file")
                 else "actionButton"
             )
-            button.setMinimumHeight(64 if refusal else 46)
+            button.setMinimumHeight(84 if refusal else 46)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             if label == "Benchmark":
                 button.setToolTip("Read-only speed test. Nothing is written.")
