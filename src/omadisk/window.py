@@ -3,7 +3,6 @@ from importlib.metadata import version
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QDialog,
     QHeaderView,
     QInputDialog,
     QLineEdit,
@@ -17,19 +16,16 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.actions_overlay import ActionsOverlay
-from omadisk.benchmark import BenchmarkWorker
 from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.keybinds import KeybindsOverlay
-from omadisk.labels import LabelManager
-from omadisk.mounts import LabelGuard, MountGuard, MountManager, ResizeGuard
+from omadisk.mounts import MountGuard, MountManager
 from omadisk.operations import OperationsStrip
-from omadisk.resize import ResizeWorker
-from omadisk.resize_dialog import ResizeDialog
-from omadisk.toolbar import TopBar
+from omadisk.runner import ActionRunner
+from omadisk.topbar import TopBar
 from omadisk.viewport import Viewport
 from omadisk.watcher import DriveWatcher
 
@@ -60,10 +56,10 @@ class MainWindow(QMainWindow):
 
         self.details = DetailsPane(
             on_action=self._on_mount_action,
-            on_benchmark=self._on_benchmark,
+            on_benchmark=lambda part: self.runner.benchmark(part),
             on_eject=self._on_eject,
-            on_rename=self._on_rename,
-            on_resize=self._on_resize,
+            on_rename=lambda part: self.runner.rename(part),
+            on_resize=lambda part: self.runner.resize(part),
         )
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
@@ -78,10 +74,14 @@ class MainWindow(QMainWindow):
         self.context_verb = "mount"
 
         self.operations = OperationsStrip()
-        self.benchmark: BenchmarkWorker | None = None
-        self.resize_worker: ResizeWorker | None = None
-        self.operations.pause_clicked.connect(self._toggle_benchmark_pause)
-        self.operations.cancel_clicked.connect(self._cancel_benchmark)
+        self.runner = ActionRunner(
+            self.operations,
+            self.refresh,
+            self.status.showMessage,
+            parent=self,
+        )
+        self.operations.pause_clicked.connect(self.runner.toggle_benchmark_pause)
+        self.operations.cancel_clicked.connect(self.runner.cancel_benchmark)
 
         left = QWidget()
         left_layout = QVBoxLayout(left)
@@ -291,60 +291,6 @@ class MainWindow(QMainWindow):
         self.refresh(result.message)
         QTimer.singleShot(600, lambda: self.refresh(result.message))
 
-    def _on_rename(self, part: Partition) -> None:
-        new_label, accepted = QInputDialog.getText(
-            self,
-            f"Rename /dev/{part.name}",
-            "New label:",
-            QLineEdit.EchoMode.Normal,
-            part.label or "",
-        )
-        if not accepted:
-            return
-        refusal = LabelGuard().rename_refusal(part, new_label)
-        if refusal is not None:
-            self.status.showMessage(refusal)
-            return
-        result = LabelManager().rename(part, new_label)
-        self.operations.setVisible(True)
-        self.operations.show_result(result.message)
-        self.operations.bar.setValue(100 if result.ok else 0)
-        self.operations.bar.setFormat("Done" if result.ok else "Failed")
-        QTimer.singleShot(4000, self._idle_if_no_job)
-        self.refresh(result.message)
-
-    def _on_resize(self, part: Partition) -> None:
-        dialog = ResizeDialog(part, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        new_size = dialog.new_size_gib
-        refusal = ResizeGuard().resize_refusal(part, new_size)
-        if refusal is not None:
-            self.status.showMessage(refusal)
-            return
-        self.resize_worker = ResizeWorker(part, new_size, self)
-        self.resize_worker.finished_ok.connect(self._resize_done)
-        self.resize_worker.failed.connect(self._resize_done)
-        self.operations.setVisible(True)
-        self.operations.show_job(
-            f"Resizing {part.label or part.name} to {new_size:.1f} GiB"
-        )
-        self.operations.bar.setRange(0, 0)
-        self.operations.bar.setFormat("Working…")
-        self.resize_worker.start()
-
-    def _resize_done(self, message: str) -> None:
-        self.operations.bar.setRange(0, 100)
-        self.operations.bar.setValue(100)
-        self.operations.bar.setFormat("Done")
-        self.operations.show_result(message)
-        QTimer.singleShot(4000, self._idle_if_no_job)
-        if self.resize_worker is not None:
-            self.resize_worker.wait()
-            self.resize_worker.deleteLater()
-            self.resize_worker = None
-        self.refresh(message)
-
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":
             passphrase, accepted = QInputDialog.getText(
@@ -366,44 +312,6 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.status.showMessage(result.message)
 
-    def _on_benchmark(self, part: Partition) -> None:
-        if self.benchmark is not None:
-            self.status.showMessage("A benchmark is already running.")
-            return
-        self.benchmark = BenchmarkWorker(part.path or f"/dev/{part.name}", self)
-        self.benchmark.progress.connect(self.operations.set_progress)
-        self.benchmark.finished_ok.connect(self._benchmark_done)
-        self.benchmark.failed.connect(self._benchmark_done)
-        self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
-        self.benchmark.start()
-
-    def _toggle_benchmark_pause(self) -> None:
-        if self.benchmark is None:
-            return
-        if self.benchmark.paused:
-            self.benchmark.resume()
-            self.operations.set_paused(False)
-        else:
-            self.benchmark.pause()
-            self.operations.set_paused(True)
-
-    def _cancel_benchmark(self) -> None:
-        if self.benchmark is not None:
-            self.benchmark.cancel()
-
-    def _benchmark_done(self, message: str) -> None:
-        self.operations.show_result(message)
-        self.status.showMessage(message)
-        if self.benchmark is not None:
-            self.benchmark.wait()
-            self.benchmark.deleteLater()
-            self.benchmark = None
-        QTimer.singleShot(4000, self._idle_if_no_job)
-
-    def _idle_if_no_job(self) -> None:
-        if self.benchmark is None:
-            self.operations.show_idle()
-
     def _show_actions(self) -> None:
         part = self.selected_part
         if part is None:
@@ -414,9 +322,9 @@ class MainWindow(QMainWindow):
                 lambda: self._on_mount_action(part, self.context_verb),
                 self.context_refusal,
             ),
-            ("Rename label", lambda: self._on_rename(part), None),
-            ("Resize", lambda: self._on_resize(part), None),
-            ("Benchmark", lambda: self._on_benchmark(part), None),
+            ("Rename label", lambda: self.runner.rename(part), None),
+            ("Resize", lambda: self.runner.resize(part), None),
+            ("Benchmark", lambda: self.runner.benchmark(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
         self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
