@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from omadisk.chains import Chain, ChainStep
 from omadisk.drives import DriveReader
-from omadisk.move_format import CreatePartitionWorker, DiskLayout
+from omadisk.move_format import DiskLayout
 from omadisk.names import DriveNames
 
 
@@ -268,6 +268,8 @@ class WizardDialog(QDialog):
             button.setChecked(button.property("fstype") == fstype)
         virtual = recipe.startswith("Test disk")
         keeper = recipe.startswith("Keeper")
+        if virtual and self.size.value() < 0.5:
+            self.size.setValue(1)
         for button in self.drive_group.buttons():
             button.setEnabled(not virtual and not keeper)
         self.mountpoint.setEnabled(not virtual and not keeper)
@@ -429,20 +431,56 @@ class WizardDialog(QDialog):
             if not device:
                 return False, "Loop device not found after attach."
             name = device.removeprefix("/dev/")
-            layout = DiskLayout(name)
-            worker = CreatePartitionWorker(
-                name,
-                1024 * 1024,
-                (size_mib - 2) * 1024 * 1024,
-                layout.table_type or "gpt",
-                fstype,
-                label,
+            plan = {
+                "steps": [
+                    {
+                        "name": "Initialize partition table",
+                        "action": "initialize_gpt",
+                        "drive": name,
+                    },
+                    {
+                        "name": "Create partition",
+                        "action": "create_partition",
+                        "drive": name,
+                        "offset_bytes": 1024 * 1024,
+                        "size_bytes": (size_mib - 2) * 1024 * 1024,
+                        "table_type": "gpt",
+                        "fstype": fstype,
+                        "label": label,
+                    },
+                ]
+            }
+            code = (
+                "from omadisk.helper import PrivilegedHelper; "
+                "raise SystemExit(PrivilegedHelper.run())"
             )
-            outcome: dict[str, tuple[bool, str]] = {}
-            worker.finished_ok.connect(lambda m: outcome.update(r=(True, m)))
-            worker.failed.connect(lambda m: outcome.update(r=(False, m)))
-            worker.run()
-            return outcome.get("r", (False, "Format did not report."))
+            result = subprocess.run(
+                ["pkexec", sys.executable, "-c", code],
+                input=json.dumps(plan),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            messages = []
+            for line in result.stdout.splitlines():
+                try:
+                    report = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                messages.append(report["message"])
+                if not report["ok"]:
+                    return False, report["message"]
+            if result.returncode != 0:
+                return False, (result.stderr or "Helper failed.").strip()
+            mount = subprocess.run(
+                ["udisksctl", "mount", "-b", f"{device}p1"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if mount.returncode != 0:
+                return False, (mount.stderr or mount.stdout).strip()
+            return True, " ".join(messages) + f" Mounted {device}p1."
 
         return Chain(
             "Test disk (virtual)",
