@@ -111,6 +111,8 @@ class DetailsPane(QWidget):
         self._clear()
         self.title.setText(f"/dev/{part.name}")
         self.form.addRow("Size", QLabel(part.size))
+        if part.fs_size and part.fs_size != part.size:
+            self.form.addRow("Filesystem size", QLabel(part.fs_size))
         self.form.addRow("Filesystem", QLabel(part.fstype or "—"))
         self.form.addRow("Label", QLabel(part.label or "—"))
         self.form.addRow("UUID", QLabel(part.uuid or "—"))

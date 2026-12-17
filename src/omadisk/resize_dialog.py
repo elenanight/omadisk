@@ -20,7 +20,8 @@ class ResizeDialog(QDialog):
         super().__init__(parent)
         self.part = part
         self.guard = ResizeGuard()
-        self.current_gib = self.guard._size_gib(part.size)
+        self.current_gib = self.guard._size_gib(part.fs_size or part.size)
+        self.partition_gib = self.guard._size_gib(part.size)
         self.minimum_gib = self.guard.minimum_gib(part) if part.free else 1.0
 
         name = part.label or f"/dev/{part.name}"
@@ -33,7 +34,7 @@ class ResizeDialog(QDialog):
         )
 
         self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setRange(int(self.minimum_gib * 10), int(self.current_gib * 10))
+        self.slider.setRange(int(self.minimum_gib * 10), int(self.partition_gib * 10))
         self.slider.setValue(int(self.current_gib * 10))
         layout.addWidget(self.slider)
 
@@ -41,7 +42,7 @@ class ResizeDialog(QDialog):
         self.size_box = QDoubleSpinBox()
         self.size_box.setMinimumWidth(160)
         self.setMinimumWidth(420)
-        self.size_box.setRange(self.minimum_gib, self.current_gib)
+        self.size_box.setRange(self.minimum_gib, self.partition_gib)
         self.size_box.setDecimals(1)
         self.size_box.setSuffix(" GiB")
         self.size_box.setValue(self.current_gib)

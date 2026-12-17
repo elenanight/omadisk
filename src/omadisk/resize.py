@@ -48,3 +48,6 @@ class ResizeWorker(QThread):
         if result.returncode != 0:
             self.failed.emit(f"Resize failed: {result.stderr.strip()}")
             return
+
+        name = self.part.label or f"/dev/{self.part.name}"
+        self.finished_ok.emit(f"{name} resized to {self.new_size_gib:.1f} GiB.")

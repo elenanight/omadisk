@@ -14,6 +14,7 @@ class Partition:
     used_percent: str | None = None
     label: str | None = None
     uuid: str | None = None
+    fs_size: str | None = None
     mountpoints: list[str] = field(default_factory=list)
     children: list[Partition] = field(default_factory=list)
 
@@ -41,7 +42,7 @@ class DriveReader:
                 "lsblk",
                 "--json",
                 "-o",
-                "NAME,PATH,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSE%,LABEL,UUID,TRAN,SERIAL,RM,ROTA",
+                "NAME,PATH,MODEL,SIZE,FSSIZE,TYPE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSE%,LABEL,UUID,TRAN,SERIAL,RM,ROTA",
             ],
             capture_output=True,
             text=True,
@@ -76,6 +77,7 @@ class DriveReader:
             fstype=node.get("fstype"),
             mountpoint=mountpoints[0] if mountpoints else None,
             free=node.get("fsavail"),
+            fs_size=node.get("fssize"),
             used_percent=node.get("fsuse%"),
             label=node.get("label"),
             uuid=node.get("uuid"),

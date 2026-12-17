@@ -50,6 +50,7 @@ class OperationsStrip(QWidget):
     def show_idle(self) -> None:
         self.label.setText("No operations running")
         self._set_text_dark(False)
+        self.bar.setRange(0, 100)
         self.bar.setValue(0)
         self.bar.setFormat("Idle")
         self._set_buttons_enabled(False)
