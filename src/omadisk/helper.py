@@ -86,6 +86,9 @@ class PrivilegedHelper:
         if not device:
             return False, "Partition created but its device did not appear."
         state["device"] = device
+        # Automount may grab the fresh partition before mkfs runs.
+        cls._command(["umount", device])
+        cls._command(["wipefs", "-a", device])
         mkfs = cls.FILESYSTEMS.get(step["fstype"])
         if mkfs is None:
             return False, f"Unknown filesystem {step['fstype']}."
