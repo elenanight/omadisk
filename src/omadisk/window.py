@@ -55,13 +55,7 @@ class MainWindow(QMainWindow):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         self.tree.currentItemChanged.connect(self._on_select)
 
-        self.details = DetailsPane(
-            on_action=self._on_mount_action,
-            on_benchmark=lambda part: self.runner.benchmark(part),
-            on_eject=self._on_eject,
-            on_rename=lambda part: self.runner.rename(part),
-            on_resize=lambda part: self.runner.resize(part),
-        )
+        self.details = DetailsPane(on_eject=self._on_eject)
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
         self.details_scroll.setWidgetResizable(True)

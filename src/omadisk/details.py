@@ -8,32 +8,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from omadisk.action_buttons import ActionButtons
 from omadisk.drives import Drive, Partition
 from omadisk.icons import Icons
-from omadisk.mounts import DriveGuard, LabelGuard, MountGuard
+from omadisk.mounts import DriveGuard
 from omadisk.settings import Settings
 from omadisk.smart import SmartReader
 
 
 class DetailsPane(QWidget):
-    def __init__(
-        self,
-        on_action=None,
-        on_benchmark=None,
-        on_eject=None,
-        on_rename=None,
-        on_resize=None,
-    ) -> None:
+    def __init__(self, on_eject=None) -> None:
         super().__init__()
-        self.on_action = on_action
-        self.on_benchmark = on_benchmark
         self.on_eject = on_eject
-        self.on_rename = on_rename
-        self.on_resize = on_resize
         self.drive_guard = DriveGuard()
-        self.guard = MountGuard()
-        self.label_guard = LabelGuard()
         self.form = QFormLayout(self)
         self.title = QLabel("Select a drive or partition")
         self.settings = Settings.load()
@@ -131,28 +117,6 @@ class DetailsPane(QWidget):
             bar.setFormat(f"{part.used_percent} used")
             bar.setProperty("textDark", percent >= 50)
             self.form.addRow("Usage", bar)
-        if part.fstype == "crypto_LUKS":
-            if part.children:
-                action = "lock"
-                refusal = self.guard.lock_refusal(part)
-            else:
-                action = "unlock"
-                refusal = None
-        elif part.mountpoint is not None:
-            action = "unmount"
-            refusal = self.guard.unmount_refusal(part)
-        else:
-            action = "mount"
-            refusal = self.guard.mount_refusal(part)
-
-        actions = ActionButtons(
-            on_action=self.on_action,
-            on_rename=self.on_rename,
-            on_resize=self.on_resize,
-            on_benchmark=self.on_benchmark,
-        )
-        actions.show_partition(part, action, refusal)
-        self.form.addRow("Action", actions)
 
     def _clear(self) -> None:
         while self.form.rowCount() > 1:
