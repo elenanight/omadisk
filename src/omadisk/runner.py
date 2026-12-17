@@ -102,7 +102,9 @@ class ActionRunner:
         if refusal is not None:
             self.show_status(refusal)
             return
-        self.resize_worker = ResizeWorker(part, new_size, self.parent)
+        self.resize_worker = ResizeWorker(
+            part, new_size, self.parent, offline=self.remount_part is not None
+        )
         self.resize_worker.finished_ok.connect(self._resize_done)
         self.resize_worker.failed.connect(self._resize_done)
         self.operations.setVisible(True)
