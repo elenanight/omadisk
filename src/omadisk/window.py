@@ -1,3 +1,4 @@
+import json
 import time
 from importlib.metadata import version
 
@@ -377,6 +378,46 @@ class MainWindow(QMainWindow):
         self.refresh(result.message)
         QTimer.singleShot(600, lambda: self.refresh(result.message))
 
+    def _on_detach(self, drive: Drive, delete_file: bool) -> None:
+        mounted = [
+            part for part in drive.partitions if part.mountpoints or part.mountpoint
+        ]
+        mountpoints = [
+            point
+            for part in mounted
+            for point in (part.mountpoints or [part.mountpoint])
+            if point
+        ]
+        if delete_file and not self.runner._confirm(
+            "Detach and delete file",
+            f"Unmount, detach /dev/{drive.name}, and delete its qcow2 file? "
+            "The file is the whole disk.",
+            "Detach and delete",
+        ):
+            return
+        from omadisk.helper import run_privileged
+
+        plan = {
+            "steps": [
+                {
+                    "name": "Detach virtual disk",
+                    "action": "detach_virtual",
+                    "drive": drive.name,
+                    "mountpoints": mountpoints,
+                    "delete_file": delete_file,
+                }
+            ]
+        }
+        result = run_privileged(plan)
+        message = "Detached."
+        for line in result.stdout.splitlines():
+            try:
+                message = json.loads(line)["message"]
+            except json.JSONDecodeError:
+                message = line
+        self.refresh(message)
+        QTimer.singleShot(600, lambda: self.refresh(message))
+
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":
             dialog = QDialog(self)
@@ -428,6 +469,15 @@ class MainWindow(QMainWindow):
             ]
             if drive.removable:
                 entries.append(("Eject", lambda: self._on_eject(drive), None))
+            if drive.name.startswith("nbd"):
+                entries.append(("Detach", lambda: self._on_detach(drive, False), None))
+                entries.append(
+                    (
+                        "Detach and delete file",
+                        lambda: self._on_detach(drive, True),
+                        None,
+                    )
+                )
             name = DriveNames.friendly(drive)
             self.actions_overlay.show_actions(
                 self.rect(),

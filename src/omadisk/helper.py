@@ -175,6 +175,30 @@ class PrivilegedHelper:
         return True, f"Attached {path} as {device}. {message}"
 
     @classmethod
+    def _do_detach_virtual(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device = f"/dev/{step['drive']}"
+        backing = None
+        result = subprocess.run(
+            ["ps", "-eo", "args"], capture_output=True, text=True, check=False
+        )
+        for line in result.stdout.splitlines():
+            if "qemu-nbd" in line and f"--connect {device}" in line:
+                backing = line.split()[-1]
+        for mountpoint in step.get("mountpoints", []):
+            cls._command(["umount", mountpoint])
+        ok, message = cls._command(["qemu-nbd", "--disconnect", device])
+        if not ok:
+            return False, message
+        cls._command(["udevadm", "settle"])
+        if step.get("delete_file") and backing:
+            try:
+                Path(backing).unlink()
+            except OSError as error:
+                return False, f"Detached, but could not delete {backing}: {error}"
+            return True, f"Detached {device} and deleted {backing}."
+        return True, f"Detached {device}. The file stays: {backing}"
+
+    @classmethod
     def _do_setup_mount(cls, step: dict, state: dict) -> tuple[bool, str]:
         mountpoint = step["mountpoint"]
         Path(mountpoint).mkdir(parents=True, exist_ok=True)
