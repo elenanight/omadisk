@@ -11,7 +11,14 @@ from omadisk.benchmark import BenchmarkWorker
 from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Partition
 from omadisk.labels import LabelManager
-from omadisk.mounts import FormatGuard, LabelGuard, MoveGuard, ResizeGuard
+from omadisk.mounts import (
+    FormatGuard,
+    LabelGuard,
+    MountGuard,
+    MountManager,
+    MoveGuard,
+    ResizeGuard,
+)
 from omadisk.move_format import (
     DiskLayout,
     FormatDialog,
@@ -34,6 +41,7 @@ class ActionRunner:
         self.benchmark_worker: BenchmarkWorker | None = None
         self.resize_worker: ResizeWorker | None = None
         self.job_worker = None
+        self.remount_part: Partition | None = None
 
     def rename(self, part: Partition) -> None:
         dialog = QDialog(self.parent)
@@ -72,6 +80,25 @@ class ActionRunner:
             return
         new_size = dialog.new_size_gib
         refusal = ResizeGuard().resize_refusal(part, new_size)
+        if refusal is not None and "Unmount" in refusal:
+            mountpoints = part.mountpoints or (
+                [part.mountpoint] if part.mountpoint else []
+            )
+            if mountpoints and MountGuard().unmount_refusal(part) is None:
+                if not self._confirm(
+                    "Unmount, resize, mount again",
+                    f"{part.fstype} resizes offline. Unmount "
+                    f"{part.label or part.name} from {mountpoints[0]}, "
+                    f"resize it to {new_size:.1f} GiB, then mount it again?",
+                    "Resize",
+                ):
+                    return
+                result = MountManager().run(part, "unmount")
+                if not result.ok:
+                    self.show_status(result.message)
+                    return
+                self.remount_part = part
+                refusal = None
         if refusal is not None:
             self.show_status(refusal)
             return
@@ -87,6 +114,10 @@ class ActionRunner:
         self.resize_worker.start()
 
     def _resize_done(self, message: str) -> None:
+        if self.remount_part is not None:
+            result = MountManager().run(self.remount_part, "mount")
+            message = f"{message} {result.message}"
+            self.remount_part = None
         self.operations.bar.setRange(0, 100)
         self.operations.bar.setValue(100)
         self.operations.bar.setFormat("Done")
@@ -220,6 +251,7 @@ class ActionRunner:
             self.job_worker.wait()
             self.job_worker.deleteLater()
             self.job_worker = None
+        self.remount_part: Partition | None = None
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
 
