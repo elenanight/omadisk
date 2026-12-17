@@ -94,7 +94,14 @@ class DetailsPane(QWidget):
             bar.setTextVisible(True)
             bar.setFormat(f"{part.used_percent} used")
             self.form.addRow("Usage", bar)
-        if part.mountpoint is not None:
+        if part.fstype == "crypto_LUKS":
+            if part.children:
+                action = "lock"
+                refusal = self.guard.lock_refusal(part)
+            else:
+                action = "unlock"
+                refusal = None
+        elif part.mountpoint is not None:
             action = "unmount"
             refusal = self.guard.unmount_refusal(part)
         else:

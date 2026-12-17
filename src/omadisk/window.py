@@ -4,7 +4,9 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QHeaderView,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QScrollArea,
     QSizePolicy,
@@ -16,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.benchmark import BenchmarkWorker
+from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.icons import Icons
@@ -251,7 +254,23 @@ class MainWindow(QMainWindow):
             self.details.show_partition(data)
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
-        result = MountManager().run(part, action)
+        if action == "unlock":
+            passphrase, accepted = QInputDialog.getText(
+                self,
+                f"Unlock /dev/{part.name}",
+                "Passphrase:",
+                QLineEdit.EchoMode.Password,
+            )
+            if not accepted:
+                return
+            if not passphrase:
+                self.status.showMessage("No passphrase entered.")
+                return
+            result = CryptoManager().unlock(part, passphrase)
+        elif action == "lock":
+            result = CryptoManager().lock(part)
+        else:
+            result = MountManager().run(part, action)
         self.refresh()
         self.status.showMessage(result.message)
 

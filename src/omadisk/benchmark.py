@@ -1,11 +1,12 @@
 import mmap
 import os
-import re
 import threading
 import time
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
+
+from omadisk.udisks import UDisks
 
 
 class BenchmarkWorker(QThread):
@@ -42,7 +43,7 @@ class BenchmarkWorker(QThread):
     def _open_device(self) -> int:
         interface = QDBusInterface(
             "org.freedesktop.UDisks2",
-            self._object_path(),
+            UDisks.object_path(self.device_path),
             "org.freedesktop.UDisks2.Block",
             QDBusConnection.systemBus(),
         )
@@ -94,13 +95,3 @@ class BenchmarkWorker(QThread):
             f"Benchmark {self.device_path}: {average:.0f} MB/s average "
             f"over {done // (1024 * 1024)} MiB read."
         )
-
-    def _object_path(self) -> str:
-        real = os.path.realpath(self.device_path)
-        name = os.path.basename(real)
-        encoded = re.sub(
-            r"[^A-Za-z0-9]",
-            lambda match: f"_{ord(match.group()):02x}",
-            name,
-        )
-        return f"/org/freedesktop/UDisks2/block_devices/{encoded}"
