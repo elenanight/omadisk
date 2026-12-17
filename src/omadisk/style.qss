@@ -142,3 +142,23 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
     font-family: monospace;
     font-weight: bold;
 }
+QSlider {
+    min-height: 24px;
+}
+QSlider::groove:horizontal {
+    height: 6px;
+    margin: 0 8px;
+    background: $lighter_background;
+    border-radius: 3px;
+}
+QSlider::handle:horizontal {
+    width: 16px;
+    height: 16px;
+    margin: -5px -8px;
+    background: $accent;
+    border-radius: 8px;
+}
+QSlider::sub-page:horizontal {
+    background: $accent;
+    border-radius: 3px;
+}

@@ -16,13 +16,19 @@ from omadisk.smart import SmartReader
 
 class DetailsPane(QWidget):
     def __init__(
-        self, on_action=None, on_benchmark=None, on_eject=None, on_rename=None
+        self,
+        on_action=None,
+        on_benchmark=None,
+        on_eject=None,
+        on_rename=None,
+        on_resize=None,
     ) -> None:
         super().__init__()
         self.on_action = on_action
         self.on_benchmark = on_benchmark
         self.on_eject = on_eject
         self.on_rename = on_rename
+        self.on_resize = on_resize
         self.drive_guard = DriveGuard()
         self.guard = MountGuard()
         self.label_guard = LabelGuard()
@@ -152,6 +158,13 @@ class DetailsPane(QWidget):
             lambda: self.on_rename(part) if self.on_rename else None
         )
         self.form.addRow("", rename_button)
+
+        resize_button = QPushButton("Resize")
+        resize_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        resize_button.clicked.connect(
+            lambda: self.on_resize(part) if self.on_resize else None
+        )
+        self.form.addRow("", resize_button)
 
         benchmark = QPushButton("Benchmark")
         benchmark.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)

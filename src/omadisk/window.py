@@ -4,6 +4,7 @@ from importlib.metadata import version
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QDialog,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -26,8 +27,10 @@ from omadisk.eject import EjectManager
 from omadisk.icons import Icons
 from omadisk.keybinds import KeybindsOverlay
 from omadisk.labels import LabelManager
-from omadisk.mounts import LabelGuard, MountManager
+from omadisk.mounts import LabelGuard, MountManager, ResizeGuard
 from omadisk.operations import OperationsStrip
+from omadisk.resize import ResizeWorker
+from omadisk.resize_dialog import ResizeDialog
 from omadisk.viewport import Viewport
 from omadisk.watcher import DriveWatcher
 
@@ -61,6 +64,7 @@ class MainWindow(QMainWindow):
             on_benchmark=self._on_benchmark,
             on_eject=self._on_eject,
             on_rename=self._on_rename,
+            on_resize=self._on_resize,
         )
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
@@ -74,6 +78,7 @@ class MainWindow(QMainWindow):
 
         self.operations = OperationsStrip()
         self.benchmark: BenchmarkWorker | None = None
+        self.resize_worker: ResizeWorker | None = None
         self.operations.pause_clicked.connect(self._toggle_benchmark_pause)
         self.operations.cancel_clicked.connect(self._cancel_benchmark)
 
@@ -107,7 +112,7 @@ class MainWindow(QMainWindow):
 
         refresh_action = QAction("Refresh", self)
         refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
-        refresh_action.triggered.connect(self.refresh)
+        refresh_action.triggered.connect(lambda checked=False: self.refresh())
 
         self.toggle_details = QAction("Details", self)
         self.toggle_details.setShortcut("Alt+D")
@@ -315,6 +320,38 @@ class MainWindow(QMainWindow):
         self.operations.bar.setFormat("Done" if result.ok else "Failed")
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(result.message)
+
+    def _on_resize(self, part: Partition) -> None:
+        dialog = ResizeDialog(part, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        new_size = dialog.new_size_gib
+        refusal = ResizeGuard().resize_refusal(part, new_size)
+        if refusal is not None:
+            self.status.showMessage(refusal)
+            return
+        self.resize_worker = ResizeWorker(part, new_size, self)
+        self.resize_worker.finished_ok.connect(self._resize_done)
+        self.resize_worker.failed.connect(self._resize_done)
+        self.operations.setVisible(True)
+        self.operations.show_job(
+            f"Resizing {part.label or part.name} to {new_size:.1f} GiB"
+        )
+        self.operations.bar.setRange(0, 0)
+        self.operations.bar.setFormat("Working…")
+        self.resize_worker.start()
+
+    def _resize_done(self, message: str) -> None:
+        self.operations.bar.setRange(0, 100)
+        self.operations.bar.setValue(100)
+        self.operations.bar.setFormat("Done")
+        self.operations.show_result(message)
+        QTimer.singleShot(4000, self._idle_if_no_job)
+        if self.resize_worker is not None:
+            self.resize_worker.wait()
+            self.resize_worker.deleteLater()
+            self.resize_worker = None
+        self.refresh(message)
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":
