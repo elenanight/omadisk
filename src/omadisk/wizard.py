@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import ClassVar
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -12,9 +13,11 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QPushButton,
     QVBoxLayout,
 )
@@ -44,7 +47,7 @@ class WizardDialog(QDialog):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Wizard")
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(620)
         self.chain: Chain | None = None
         self.drives = DriveReader().read()
 
@@ -57,10 +60,14 @@ class WizardDialog(QDialog):
         form = QFormLayout()
         self.drive = QComboBox()
         best_free = self._fill_drives()
-        form.addRow("On drive:", self.drive)
-        refresh = QPushButton("Refresh drives")
+        drive_row = QHBoxLayout()
+        drive_row.addWidget(self.drive, stretch=1)
+        refresh = QPushButton("⟳")
+        refresh.setToolTip("Refresh drives")
+        refresh.setFixedWidth(36)
         refresh.clicked.connect(self._refresh_drives)
-        form.addRow("", refresh)
+        drive_row.addWidget(refresh)
+        form.addRow("On drive:", drive_row)
         self.size = QDoubleSpinBox()
         self.size.setRange(0.1, 4096)
         self.size.setDecimals(3)
@@ -81,6 +88,8 @@ class WizardDialog(QDialog):
 
         layout.addWidget(QLabel("The plot — every step, before anything runs:"))
         self.plot = QListWidget()
+        self.plot.setWordWrap(True)
+        self.plot.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layout.addWidget(self.plot)
 
         buttons = QDialogButtonBox(
@@ -336,7 +345,9 @@ class WizardDialog(QDialog):
                 "shrink something or pick another drive."
             )
             return
-        self.plot.addItems(self.chain.plot())
+        for line in self.chain.plot():
+            item = QListWidgetItem(line)
+            self.plot.addItem(item)
 
     def _accept(self) -> None:
         if self.chain is None:
