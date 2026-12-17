@@ -1,5 +1,6 @@
 import getpass
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import ClassVar
@@ -145,6 +146,10 @@ class WizardDialog(QDialog):
             card.setCheckable(True)
             card.setMinimumHeight(84)
             card.setProperty("fstype", fstype)
+            if shutil.which(f"mkfs.{fstype}") is None:
+                card.setEnabled(False)
+                card.setText(f"{glyph}\n{fstype}\nNot installed")
+                card.setToolTip(f"Install the {fstype} tools to use this")
             if fstype == "ext4":
                 card.setChecked(True)
             self.fstype_group.addButton(card)

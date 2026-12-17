@@ -46,9 +46,12 @@ class PrivilegedHelper:
 
     @staticmethod
     def _command(args: list[str], stdin: str | None = None) -> tuple[bool, str]:
-        result = subprocess.run(
-            args, input=stdin, capture_output=True, text=True, check=False
-        )
+        try:
+            result = subprocess.run(
+                args, input=stdin, capture_output=True, text=True, check=False
+            )
+        except FileNotFoundError:
+            return False, f"{args[0]} is not installed on this system."
         output = (result.stderr or result.stdout).strip()
         return result.returncode == 0, output
 
