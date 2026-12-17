@@ -182,3 +182,26 @@ class PrivilegedHelper:
             f"Released {mountpoint} from fstab and unmounted it. "
             "Backup: /etc/fstab.omadisk-backup."
         )
+
+
+def run_privileged(plan: dict) -> subprocess.CompletedProcess:
+    """Invoke the helper under pkexec, once, with the package findable."""
+    package_parent = str(Path(__file__).resolve().parent.parent)
+    code = (
+        "from omadisk.helper import PrivilegedHelper; "
+        "raise SystemExit(PrivilegedHelper.run())"
+    )
+    return subprocess.run(
+        [
+            "pkexec",
+            "env",
+            f"PYTHONPATH={package_parent}",
+            sys.executable,
+            "-c",
+            code,
+        ],
+        input=json.dumps(plan),
+        capture_output=True,
+        text=True,
+        check=False,
+    )

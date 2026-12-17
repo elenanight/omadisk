@@ -1,6 +1,4 @@
 import json
-import subprocess
-import sys
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
@@ -420,17 +418,9 @@ class ActionRunner:
                 }
             ]
         }
-        code = (
-            "from omadisk.helper import PrivilegedHelper; "
-            "raise SystemExit(PrivilegedHelper.run())"
-        )
-        result = subprocess.run(
-            ["pkexec", sys.executable, "-c", code],
-            input=json.dumps(plan),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        from omadisk.helper import run_privileged
+
+        result = run_privileged(plan)
         message = "Release did not report."
         for line in result.stdout.splitlines():
             try:

@@ -1,7 +1,6 @@
 import getpass
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import ClassVar
 
@@ -307,17 +306,9 @@ class WizardDialog(QDialog):
             """One password prompt executes the whole plotted plan."""
             if results:
                 return
-            code = (
-                "from omadisk.helper import PrivilegedHelper; "
-                "raise SystemExit(PrivilegedHelper.run())"
-            )
-            result = subprocess.run(
-                ["pkexec", sys.executable, "-c", code],
-                input=json.dumps({"steps": plan_steps}),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            from omadisk.helper import run_privileged
+
+            result = run_privileged({"steps": plan_steps})
             for line in result.stdout.splitlines():
                 try:
                     report = json.loads(line)
@@ -450,17 +441,9 @@ class WizardDialog(QDialog):
                     },
                 ]
             }
-            code = (
-                "from omadisk.helper import PrivilegedHelper; "
-                "raise SystemExit(PrivilegedHelper.run())"
-            )
-            result = subprocess.run(
-                ["pkexec", sys.executable, "-c", code],
-                input=json.dumps(plan),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            from omadisk.helper import run_privileged
+
+            result = run_privileged(plan)
             messages = []
             for line in result.stdout.splitlines():
                 try:
