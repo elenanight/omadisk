@@ -84,7 +84,7 @@ class WizardDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
-        DialogButtons.theme(buttons, "Run the plot")
+        DialogButtons.theme(buttons, "Build")
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
