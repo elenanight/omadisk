@@ -1,7 +1,7 @@
 import time
 from importlib.metadata import version
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDialog,
@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
         self.tree.currentItemChanged.connect(self._on_select)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_right_click)
+        self.tree.installEventFilter(self)
 
         self.details = DetailsPane(on_eject=self._on_eject)
         self.details_scroll = QScrollArea()
@@ -281,6 +282,17 @@ class MainWindow(QMainWindow):
             self.details.show_partition(data)
             self.selected_drive = None
             self._update_context(data)
+
+    def eventFilter(self, watched, event) -> bool:
+        if (
+            watched is self.tree
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and self.tree.currentItem() is not None
+        ):
+            self._show_actions()
+            return True
+        return super().eventFilter(watched, event)
 
     def _on_right_click(self, position) -> None:
         item = self.tree.itemAt(position)

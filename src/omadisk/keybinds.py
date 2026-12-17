@@ -7,6 +7,9 @@ class KeybindsOverlay(QWidget):
 
     BINDS: tuple[tuple[str, str], ...] = (
         ("F5", "Refresh drives"),
+        ("Enter", "Actions for selected drive or partition"),
+        ("Alt+A", "Actions overlay"),
+        ("Alt+B", "Benchmark selected partition"),
         ("Alt+D", "Toggle details pane"),
         ("Alt+O", "Toggle operations strip"),
         ("Alt+K", "This keybinds panel"),
