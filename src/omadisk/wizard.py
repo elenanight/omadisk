@@ -1,4 +1,5 @@
 import getpass
+import shlex
 import subprocess
 from pathlib import Path
 from typing import ClassVar
@@ -214,65 +215,40 @@ class WizardDialog(QDialog):
                 else (result.stderr or result.stdout).strip()
             )
 
-        def mkdir() -> tuple[bool, str]:
-            result = subprocess.run(
-                ["pkexec", "mkdir", "-p", mountpoint],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            return result.returncode == 0, (
-                f"Mount point {mountpoint} ready."
-                if result.returncode == 0
-                else (result.stderr or result.stdout).strip()
-            )
-
-        def write_fstab() -> tuple[bool, str]:
+        def setup_mount() -> tuple[bool, str]:
+            """One password prompt for mkdir + fstab + mount + chown."""
             uuid = state.get("uuid", "")
-            if not uuid:
+            if self.fstab.isChecked() and not uuid:
                 return False, "Could not read the new partition UUID."
-            line = (
-                f"UUID={uuid} {mountpoint} {fstype} "
-                "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
+            owner = getpass.getuser()
+            commands = [f"mkdir -p {shlex.quote(mountpoint)}"]
+            if self.fstab.isChecked():
+                line = (
+                    f"UUID={uuid} {mountpoint} {fstype} "
+                    "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
+                )
+                commands.append("cp /etc/fstab /etc/fstab.omadisk-backup")
+                commands.append(f"echo {shlex.quote(line)} >> /etc/fstab")
+                commands.append(f"mount {shlex.quote(mountpoint)}")
+            else:
+                device = state.get("device", "")
+                commands.append(
+                    f"mount {shlex.quote(device)} {shlex.quote(mountpoint)}"
+                )
+            commands.append(
+                f"chown {shlex.quote(owner + ':' + owner)} {shlex.quote(mountpoint)}"
             )
-            backup = subprocess.run(
-                ["pkexec", "cp", "/etc/fstab", "/etc/fstab.omadisk-backup"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if backup.returncode != 0:
-                return False, (backup.stderr or backup.stdout).strip()
             result = subprocess.run(
-                ["pkexec", "tee", "-a", "/etc/fstab"],
-                input=line + "\n",
+                ["pkexec", "sh", "-c", " && ".join(commands)],
                 capture_output=True,
                 text=True,
                 check=False,
             )
             return result.returncode == 0, (
-                f"fstab entry written: {line}"
+                f"Mounted at {mountpoint}, owned by {owner}."
                 if result.returncode == 0
                 else (result.stderr or result.stdout).strip()
             )
-
-        def mount() -> tuple[bool, str]:
-            result = subprocess.run(
-                ["pkexec", "mount", mountpoint],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if result.returncode != 0:
-                return False, (result.stderr or result.stdout).strip()
-            owner = getpass.getuser()
-            subprocess.run(
-                ["pkexec", "chown", f"{owner}:{owner}", mountpoint],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            return True, f"Mounted at {mountpoint}, owned by {owner}."
 
         steps = []
         if not layout.table_type:
@@ -326,18 +302,15 @@ class WizardDialog(QDialog):
             steps.append(
                 ChainStep("Unmount", "free it from the temporary mount", unmount)
             )
-            steps.append(ChainStep("Make mount point", mountpoint, mkdir))
+            detail = f"make {mountpoint}, mount there, own it"
             if self.fstab.isChecked():
-                steps.append(
-                    ChainStep(
-                        "Write fstab entry",
-                        f"UUID=<read after create> {mountpoint} {fstype} "
-                        "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2 "
-                        "(backup: /etc/fstab.omadisk-backup)",
-                        write_fstab,
-                    )
+                detail = (
+                    f"make {mountpoint}; back up /etc/fstab; append "
+                    f"UUID=<read after create> {mountpoint} {fstype} "
+                    "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2; "
+                    "mount; own it — one password prompt"
                 )
-            steps.append(ChainStep("Mount", f"at {mountpoint}", mount))
+            steps.append(ChainStep("Set up mount", detail, setup_mount))
         return Chain(recipe, steps)
 
     def _virtual_chain(self, size_mib: int, label: str, fstype: str) -> Chain:
