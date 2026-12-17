@@ -70,6 +70,10 @@ Early, but real. What works today:
 
 What's coming:
 
+- Adjust an existing mount point: move where a partition
+  mounts (and its fstab entry) without rebuilding it
+- NTFS/vfat/exfat shrink with the filesystem tool first,
+  then the partition
 - More wizard recipes:
   - "Copy this partition / clone this drive" — GParted-style
     copy-paste with progress, verify, and eject in the chain
