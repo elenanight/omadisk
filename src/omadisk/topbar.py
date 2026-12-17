@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
 
 
 class TopBar(QToolBar):
-    """Title, Actions, Benchmark and Wizard centered, Details right."""
+    """Title, Actions, Wizard and Benchmark centered, Details right."""
 
     refresh_requested = Signal()
     actions_requested = Signal()
@@ -32,6 +32,11 @@ class TopBar(QToolBar):
         )
         self.addAction(self.actions_button)
 
+        wizard_button = QAction("Wizard", self)
+        wizard_button.setEnabled(False)
+        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
+        self.addAction(wizard_button)
+
         self.benchmark_button = QAction("Benchmark", self)
         self.benchmark_button.setShortcut("Alt+B")
         self.benchmark_button.setEnabled(False)
@@ -42,11 +47,6 @@ class TopBar(QToolBar):
             lambda checked=False: self.benchmark_requested.emit()
         )
         self.addAction(self.benchmark_button)
-
-        wizard_button = QAction("Wizard", self)
-        wizard_button.setEnabled(False)
-        wizard_button.setToolTip("Coming soon: plot a whole drive setup")
-        self.addAction(wizard_button)
 
         self.addWidget(self._spacer())
 
