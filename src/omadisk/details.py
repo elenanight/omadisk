@@ -110,11 +110,13 @@ class DetailsPane(QWidget):
         self.form.addRow("UUID", QLabel(part.uuid or "—"))
         self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
         if part.used_percent:
+            percent = int(part.used_percent.rstrip("%"))
             bar = QProgressBar()
             bar.setRange(0, 100)
-            bar.setValue(int(part.used_percent.rstrip("%")))
+            bar.setValue(percent)
             bar.setTextVisible(True)
             bar.setFormat(f"{part.used_percent} used")
+            bar.setProperty("textDark", percent >= 50)
             self.form.addRow("Usage", bar)
         if part.fstype == "crypto_LUKS":
             if part.children:

@@ -1,3 +1,4 @@
+import time
 from importlib.metadata import version
 
 from PySide6.QtCore import Qt, QTimer
@@ -41,6 +42,7 @@ class MainWindow(QMainWindow):
         self.details_pinned: bool | None = None
 
         self.status = self.statusBar()
+        self._status_hold_until = 0.0
 
         self.tree = QTreeWidget()
         self.tree.setMinimumWidth(520)
@@ -154,16 +156,18 @@ class MainWindow(QMainWindow):
                 self._add_partition(top, part)
             self.tree.addTopLevelItem(top)
             top.setExpanded(True)
+        self.tree.expandAll()
         self.tree.resizeColumnToContents(0)
 
         def count(parts: list[Partition]) -> int:
             return sum(1 + count(part.children) for part in parts)
 
         partitions = sum(count(drive.partitions) for drive in drives)
-        self.status.showMessage(
-            message
-            or f"{len(drives)} drives · {partitions} partitions"
-        )
+        if message is not None:
+            self._status_hold_until = time.monotonic() + 8
+            self.status.showMessage(message)
+        elif time.monotonic() >= self._status_hold_until:
+            self.status.showMessage(f"{len(drives)} drives · {partitions} partitions")
 
         if selected:
             self._reselect(selected)
@@ -288,6 +292,11 @@ class MainWindow(QMainWindow):
             self.status.showMessage(refusal)
             return
         result = LabelManager().rename(part, new_label)
+        self.operations.setVisible(True)
+        self.operations.show_result(result.message)
+        self.operations.bar.setValue(100 if result.ok else 0)
+        self.operations.bar.setFormat("Done" if result.ok else "Failed")
+        QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(result.message)
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
