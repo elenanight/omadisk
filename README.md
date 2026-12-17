@@ -22,6 +22,19 @@ Early, but real. What works today:
   never stored, logged, or placed on a command line
 - Eject removable drives; internal drives get no eject action
 - Rename filesystem labels, with per-filesystem length limits
+- Resize filesystem and partition together, with a safety-buffer
+  slider (used space + 15%); offline filesystems unmount, check,
+  resize, and mount again in one flow
+- Move partitions with a GParted-style disk map: see where the
+  partition sits, drag left or right into free space, ghost shows
+  where it lands
+- Format with a visual filesystem picker (ext4, btrfs, xfs,
+  exfat, vfat, ntfs) and a final confirm dialog naming the
+  exact device, size, filesystem, and label
+- Create partitions in free space — size slider, filesystem
+  cards, label — created, formatted, and mounted in one flow
+- Actions overlay per drive or partition (top bar, Alt+A, or
+  right-click the row); Benchmark is a universal top-bar button
 - SMART health at a glance, °C/°F toggle that persists
 - Read-only benchmark with pause, resume, and cancel
 - Auto-refresh when drives appear or vanish
@@ -32,8 +45,7 @@ Early, but real. What works today:
 
 What's coming:
 
-- Resize with a safety-buffer slider, then move, then format —
-  in that order, guardrails first
+- Delete partitions, guardrails first
 - Operation chains: queue steps, run in order, stop on failure
 - A wizard: "I want a games drive" plots partition, format,
   label, mount point, and fstab, showing every step first
@@ -43,7 +55,7 @@ What's coming:
 
 - Python + PySide6 (Qt), class-based and modular:
   one focused module per job (drives, mounts, crypto,
-  benchmark, labels, eject, watcher, theme)
+  benchmark, labels, eject, watcher, theme, runner, topbar)
 - Guards decide, executors act, the UI explains —
   every refusal is a sentence a person can act on
 - Reads `~/.local/state/omarchy/current/theme/colors.toml`;
