@@ -134,6 +134,47 @@ class PrivilegedHelper:
         return ""
 
     @classmethod
+    def _do_build_virtual(cls, step: dict, state: dict) -> tuple[bool, str]:
+        path = step["path"]
+        cls._command(["modprobe", "nbd", "max_part=8"])
+        device = None
+        for index in range(16):
+            candidate = f"/dev/nbd{index}"
+            if not Path(candidate).exists():
+                continue
+            size = Path(f"/sys/block/nbd{index}/size")
+            if size.exists() and size.read_text().strip() == "0":
+                device = candidate
+                break
+        if device is None:
+            return False, "No free nbd device for the virtual disk."
+        ok, message = cls._command(
+            ["qemu-nbd", "--connect", device, "--format=qcow2", path]
+        )
+        if not ok:
+            return False, message
+        cls._command(["udevadm", "settle"])
+        name = device.removeprefix("/dev/")
+        ok, message = cls._do_initialize_gpt({"drive": name}, state)
+        if not ok:
+            return False, message
+        ok, message = cls._do_create_partition(
+            {
+                "drive": name,
+                "offset_bytes": 1024 * 1024,
+                "size_bytes": (step["size_mib"] - 2) * 1024 * 1024,
+                "table_type": "gpt",
+                "fstype": step["fstype"],
+                "label": step["label"],
+            },
+            state,
+        )
+        if not ok:
+            return False, message
+        state["device"] = f"{device}p1"
+        return True, f"Attached {path} as {device}. {message}"
+
+    @classmethod
     def _do_setup_mount(cls, step: dict, state: dict) -> tuple[bool, str]:
         mountpoint = step["mountpoint"]
         Path(mountpoint).mkdir(parents=True, exist_ok=True)
