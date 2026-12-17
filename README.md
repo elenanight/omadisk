@@ -68,7 +68,9 @@ What's coming:
 - Operation chains: queue steps, run in order, stop on failure
 - A wizard: "I want a games drive" plots partition, format,
   label, mount point, and fstab, showing every step first
-- A bar companion widget for drive health at a glance
+- Later, separately: a bar companion QML plugin for drive
+  health at a glance — a thin face over the CLI, not packaged
+  with the app
 
 ## Design
 
