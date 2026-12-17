@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 
 from omadisk.benchmark import BenchmarkWorker
 from omadisk.dialog_buttons import DialogButtons
-from omadisk.drives import Partition
+from omadisk.drives import Drive, Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import (
     FormatGuard,
@@ -20,6 +20,8 @@ from omadisk.mounts import (
     ResizeGuard,
 )
 from omadisk.move_format import (
+    CreatePartitionDialog,
+    CreatePartitionWorker,
     DiskLayout,
     FormatDialog,
     FormatWorker,
@@ -214,6 +216,40 @@ class ActionRunner:
         self._run_job(
             FormatWorker(part, dialog.chosen_fstype, dialog.chosen_label, self.parent),
             f"Formatting /dev/{part.name} as {dialog.chosen_fstype}",
+        )
+
+    def create_partition(self, drive: Drive) -> None:
+        layout = DiskLayout(drive.name)
+        gaps = layout.free_segments()
+        if not gaps:
+            self.show_status(
+                f"No free space on /dev/{drive.name} — shrink a partition first."
+            )
+            return
+        offset, free_bytes = max(gaps, key=lambda gap: gap[1])
+        dialog = CreatePartitionDialog(drive.name, free_bytes, self.parent)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if not self._confirm(
+            "Confirm create partition",
+            f"Create a {dialog.size_mib} MiB {dialog.chosen_fstype} partition "
+            f"in the free space on /dev/{drive.name}"
+            + (f" labeled {dialog.chosen_label}" if dialog.chosen_label else "")
+            + "?",
+            "Create",
+        ):
+            return
+        self._run_job(
+            CreatePartitionWorker(
+                drive.name,
+                offset,
+                dialog.size_mib * 1024 * 1024,
+                layout.table_type,
+                dialog.chosen_fstype,
+                dialog.chosen_label,
+                self.parent,
+            ),
+            f"Creating partition on /dev/{drive.name}",
         )
 
     def _confirm(self, title: str, summary: str, ok_text: str) -> bool:

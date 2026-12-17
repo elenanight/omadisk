@@ -43,7 +43,7 @@ class DiskLayout:
                 "--json",
                 "--bytes",
                 "-o",
-                "NAME,START,SIZE,TYPE,LABEL",
+                "NAME,START,SIZE,TYPE,LABEL,PTTYPE",
                 f"/dev/{disk_name}",
             ],
             capture_output=True,
@@ -52,6 +52,7 @@ class DiskLayout:
         )
         disk = json.loads(result.stdout)["blockdevices"][0]
         self.size_bytes: int = disk["size"]
+        self.table_type: str | None = disk.get("pttype")
         self.segments = [
             DiskSegment(
                 name=child["name"],
@@ -62,6 +63,21 @@ class DiskLayout:
             for child in disk.get("children", [])
             if child["type"] == "part" and child.get("start") is not None
         ]
+
+    def free_segments(self) -> list[tuple[int, int]]:
+        """(start_bytes, size_bytes) of unallocated gaps, 1 MiB aligned."""
+        mib = 1024 * 1024
+        gaps = []
+        cursor = mib
+        for segment in sorted(self.segments, key=lambda s: s.start_sectors):
+            start = segment.start_sectors * 512
+            if start > cursor:
+                gaps.append((cursor, start - cursor))
+            cursor = max(cursor, start + segment.size_bytes)
+            cursor = (cursor + mib - 1) // mib * mib
+        if self.size_bytes > cursor:
+            gaps.append((cursor, self.size_bytes - cursor))
+        return [(s, z) for s, z in gaps if z >= mib]
 
     def contains(self, part: Partition) -> bool:
         return any(s.name == part.name for s in self.segments)
@@ -373,5 +389,147 @@ class FormatWorker(QThread):
             return
         self.finished_ok.emit(
             f"/dev/{self.part.name} formatted as {self.fstype}"
+            + (f" labeled {self.label}." if self.label else ".")
+        )
+
+
+class CreatePartitionDialog(QDialog):
+    """Size, filesystem cards, and label for a new partition."""
+
+    def __init__(self, drive_name: str, free_bytes: int, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Create partition on /dev/{drive_name}")
+        self.setMinimumWidth(460)
+        layout = QVBoxLayout(self)
+        free_mib = free_bytes // (1024 * 1024)
+        layout.addWidget(
+            QLabel(f"Largest free space on /dev/{drive_name}: {free_mib} MiB.")
+        )
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(16, free_mib)
+        self.slider.setValue(free_mib)
+        layout.addWidget(self.slider)
+        self.size_box = QSpinBox()
+        self.size_box.setRange(16, free_mib)
+        self.size_box.setSuffix(" MiB")
+        self.size_box.setValue(free_mib)
+        layout.addWidget(self.size_box)
+        self.slider.valueChanged.connect(self.size_box.setValue)
+        self.size_box.valueChanged.connect(self.slider.setValue)
+        layout.addWidget(QLabel("Filesystem:"))
+        glyphs = {
+            "ext4": ("\uf17c", "Linux workhorse"),
+            "btrfs": ("\U000f024b", "Snapshots, checksums"),
+            "xfs": ("\U000f061a", "Big files, fast"),
+            "exfat": ("\U000f0553", "USB, Windows + Linux"),
+            "vfat": ("\uf0a0", "Boot partitions, old gear"),
+            "ntfs": ("\uf17a", "Windows drives"),
+        }
+        self.fstype_group = QButtonGroup(self)
+        self.fstype_group.setExclusive(True)
+        grid = QGridLayout()
+        for index, fstype in enumerate(FormatGuard.FILESYSTEMS):
+            glyph, hint = glyphs[fstype]
+            card = QPushButton(f"{glyph}\n{fstype}\n{hint}")
+            card.setObjectName("formatCard")
+            card.setCheckable(True)
+            card.setMinimumHeight(84)
+            card.setProperty("fstype", fstype)
+            if fstype == "ext4":
+                card.setChecked(True)
+            self.fstype_group.addButton(card)
+            grid.addWidget(card, index // 3, index % 3)
+        layout.addLayout(grid)
+        self.label = QLineEdit()
+        self.label.setPlaceholderText("Label")
+        layout.addWidget(self.label)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
+        )
+        DialogButtons.theme(buttons, "Create")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    @property
+    def size_mib(self) -> int:
+        return self.size_box.value()
+
+    @property
+    def chosen_fstype(self) -> str:
+        return self.fstype_group.checkedButton().property("fstype")
+
+    @property
+    def chosen_label(self) -> str:
+        return self.label.text().strip()
+
+
+class CreatePartitionWorker(QThread):
+    """Creates and formats a partition in free space via udisks2."""
+
+    finished_ok = Signal(str)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        drive_name: str,
+        offset_bytes: int,
+        size_bytes: int,
+        table_type: str | None,
+        fstype: str,
+        label: str,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.drive_name = drive_name
+        self.offset_bytes = offset_bytes
+        self.size_bytes = size_bytes
+        self.table_type = table_type
+        self.fstype = fstype
+        self.label = label
+
+    def run(self) -> None:
+        part_type = (
+            "0fc63daf-8483-4772-8e79-3d69d8477de4"
+            if self.table_type == "gpt"
+            else "0x83"
+        )
+        format_options = ["auth.no_user_interaction", "b", "false"]
+        format_count = 1
+        if self.label:
+            format_options = ["label", "s", self.label] + format_options
+            format_count = 2
+        result = subprocess.run(
+            [
+                "busctl",
+                "call",
+                "org.freedesktop.UDisks2",
+                UDisks.object_path(f"/dev/{self.drive_name}"),
+                "org.freedesktop.UDisks2.PartitionTable",
+                "CreatePartitionAndFormat",
+                "ttssa{sv}sa{sv}",
+                str(self.offset_bytes),
+                str(self.size_bytes),
+                part_type,
+                self.label,
+                "1",
+                "auth.no_user_interaction",
+                "b",
+                "false",
+                self.fstype,
+                str(format_count),
+                *format_options,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip()
+            self.failed.emit("Create failed: " + detail.removeprefix("Call failed: "))
+            return
+        self.finished_ok.emit(
+            f"Created {self.size_bytes // (1024 * 1024)} MiB {self.fstype} "
+            f"partition on /dev/{self.drive_name}"
             + (f" labeled {self.label}." if self.label else ".")
         )

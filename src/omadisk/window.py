@@ -70,6 +70,7 @@ class MainWindow(QMainWindow):
         self.details_scroll.setMaximumWidth(420)
 
         self.context_verb = "mount"
+        self.selected_drive: Drive | None = None
 
         self.operations = OperationsStrip()
         self.runner = ActionRunner(
@@ -271,9 +272,12 @@ class MainWindow(QMainWindow):
         data = current.data(0, Qt.ItemDataRole.UserRole)
         if isinstance(data, Drive):
             self.details.show_drive(data)
+            self.selected_drive = data
             self._update_context(None)
+            self.topbar.set_actions_enabled(True)
         elif isinstance(data, Partition):
             self.details.show_partition(data)
+            self.selected_drive = None
             self._update_context(data)
 
     def _update_context(self, part: Partition | None) -> None:
@@ -342,6 +346,20 @@ class MainWindow(QMainWindow):
     def _show_actions(self) -> None:
         part = self.selected_part
         if part is None:
+            drive = self.selected_drive
+            if drive is None:
+                return
+            entries = [
+                (
+                    "Create partition",
+                    lambda: self.runner.create_partition(drive),
+                    None,
+                ),
+            ]
+            if drive.removable:
+                entries.append(("Eject", lambda: self._on_eject(drive), None))
+            name = drive.model or f"/dev/{drive.name}"
+            self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
             return
         entries = [
             (
