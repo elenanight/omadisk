@@ -3,7 +3,14 @@ import getpass
 import pytest
 
 from omadisk.drives import Drive, Partition
-from omadisk.mounts import DriveGuard, LabelGuard, MountGuard, ResizeGuard
+from omadisk.mounts import (
+    DriveGuard,
+    FormatGuard,
+    LabelGuard,
+    MountGuard,
+    MoveGuard,
+    ResizeGuard,
+)
 
 
 class TestResizeGuard:
@@ -219,3 +226,45 @@ class TestMountGuard:
             children=[volume],
         )
         assert "Unmount it before locking" in guard.lock_refusal(part)
+
+
+class TestMoveGuard:
+    def test_mounted_partition_cannot_move(self):
+        part = PartitionFactory.make(
+            mountpoint="/mnt/games", mountpoints=["/mnt/games"]
+        )
+        assert "Unmount" in MoveGuard().move_refusal(part, 100)
+
+    def test_unmounted_partition_can_move(self):
+        part = PartitionFactory.make(
+            mountpoint=None,
+            mountpoints=[],
+            parent_name="sdb",
+            number=1,
+            start_sectors=2048,
+        )
+        assert MoveGuard().move_refusal(part, 100) is None
+
+    def test_zero_shift_refused(self):
+        part = PartitionFactory.make(
+            mountpoint=None,
+            mountpoints=[],
+            parent_name="sdb",
+            number=1,
+            start_sectors=2048,
+        )
+        assert MoveGuard().move_refusal(part, 0) is not None
+
+
+class TestFormatGuard:
+    def test_mounted_partition_cannot_format(self):
+        part = PartitionFactory.make(
+            mountpoint="/mnt/games", mountpoints=["/mnt/games"]
+        )
+        refusal = FormatGuard().format_refusal(part, "ext4", f"/dev/{part.name}")
+        assert "Unmount" in refusal
+
+    def test_typed_confirmation_required(self):
+        part = PartitionFactory.make(mountpoint=None, mountpoints=[])
+        assert FormatGuard().format_refusal(part, "ext4", "yes") is not None
+        assert FormatGuard().format_refusal(part, "ext4", f"/dev/{part.name}") is None

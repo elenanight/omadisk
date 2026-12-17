@@ -4,7 +4,8 @@ from PySide6.QtWidgets import QDialog, QInputDialog, QLineEdit
 from omadisk.benchmark import BenchmarkWorker
 from omadisk.drives import Partition
 from omadisk.labels import LabelManager
-from omadisk.mounts import LabelGuard, ResizeGuard
+from omadisk.mounts import FormatGuard, LabelGuard, MoveGuard, ResizeGuard
+from omadisk.move_format import FormatDialog, FormatWorker, MoveDialog, MoveWorker
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
 
@@ -19,6 +20,7 @@ class ActionRunner:
         self.parent = parent
         self.benchmark_worker: BenchmarkWorker | None = None
         self.resize_worker: ResizeWorker | None = None
+        self.job_worker = None
 
     def rename(self, part: Partition) -> None:
         new_label, accepted = QInputDialog.getText(
@@ -110,6 +112,59 @@ class ActionRunner:
             self.benchmark_worker = None
         QTimer.singleShot(4000, self._idle_if_no_job)
 
+    def move(self, part: Partition) -> None:
+        dialog = MoveDialog(part, self.parent)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        refusal = MoveGuard().move_refusal(part, dialog.shift_mib)
+        if refusal is None and dialog.confirmed.strip() != f"/dev/{part.name}":
+            refusal = f"Type /dev/{part.name} exactly to confirm."
+        if refusal is not None:
+            self.show_status(refusal)
+            return
+        self._run_job(
+            MoveWorker(part, dialog.shift_mib, self.parent),
+            f"Moving {part.label or part.name} {dialog.shift_mib:+} MiB",
+        )
+
+    def format(self, part: Partition) -> None:
+        dialog = FormatDialog(part, self.parent)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        refusal = FormatGuard().format_refusal(
+            part, dialog.chosen_fstype, dialog.confirmed
+        )
+        if refusal is not None:
+            self.show_status(refusal)
+            return
+        self._run_job(
+            FormatWorker(part, dialog.chosen_fstype, dialog.chosen_label, self.parent),
+            f"Formatting /dev/{part.name} as {dialog.chosen_fstype}",
+        )
+
+    def _run_job(self, worker, title: str) -> None:
+        self.job_worker = worker
+        worker.finished_ok.connect(self._job_done)
+        worker.failed.connect(self._job_done)
+        self.operations.setVisible(True)
+        self.operations.show_job(title)
+        self.operations.bar.setRange(0, 0)
+        self.operations.bar.setFormat("Working…")
+        worker.start()
+
+    def _job_done(self, message: str) -> None:
+        self.operations.bar.setRange(0, 100)
+        self.operations.bar.setValue(100)
+        self.operations.bar.setFormat("Done")
+        self.operations.show_result(message)
+        self.show_status(message)
+        if self.job_worker is not None:
+            self.job_worker.wait()
+            self.job_worker.deleteLater()
+            self.job_worker = None
+        QTimer.singleShot(4000, self._idle_if_no_job)
+        self.refresh(message)
+
     def _idle_if_no_job(self) -> None:
-        if self.benchmark_worker is None:
+        if self.benchmark_worker is None and self.job_worker is None:
             self.operations.show_idle()

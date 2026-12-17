@@ -16,6 +16,9 @@ class Partition:
     uuid: str | None = None
     fs_size: str | None = None
     mountpoints: list[str] = field(default_factory=list)
+    parent_name: str | None = None
+    number: int | None = None
+    start_sectors: int | None = None
     children: list[Partition] = field(default_factory=list)
 
 
@@ -42,7 +45,7 @@ class DriveReader:
                 "lsblk",
                 "--json",
                 "-o",
-                "NAME,PATH,MODEL,SIZE,FSSIZE,TYPE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSE%,LABEL,UUID,TRAN,SERIAL,RM,ROTA",
+                "NAME,PATH,PKNAME,PARTN,START,MODEL,SIZE,FSSIZE,TYPE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSE%,LABEL,UUID,TRAN,SERIAL,RM,ROTA",
             ],
             capture_output=True,
             text=True,
@@ -84,4 +87,7 @@ class DriveReader:
             mountpoints=mountpoints,
             children=[self._partition(child) for child in node.get("children", [])],
             path=node.get("path"),
+            parent_name=node.get("pkname"),
+            number=node.get("partn"),
+            start_sectors=node.get("start"),
         )

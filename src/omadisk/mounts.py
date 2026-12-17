@@ -215,3 +215,50 @@ class MountManager:
         if "NotMounted" in text:
             return "This partition is not mounted."
         return text or "udisks2 refused, without saying why."
+
+
+class MoveGuard:
+    """Decides whether a partition may move."""
+
+    def move_refusal(self, part: Partition, shift_mib: int) -> str | None:
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        if mountpoints:
+            return "Unmount it before moving — every block has to travel."
+        if part.fstype == "crypto_LUKS" and part.children:
+            return "Lock it before moving the encrypted container."
+        if (
+            part.parent_name is None
+            or part.number is None
+            or part.start_sectors is None
+        ):
+            return "This is not a partition on a disk, so it cannot move."
+        if shift_mib == 0:
+            return "Choose how far to move it."
+        if part.start_sectors + shift_mib * 2048 < 2048:
+            return "That would move it into the partition table."
+        return None
+
+
+class FormatGuard:
+    """Decides whether a partition may be formatted."""
+
+    FILESYSTEMS: ClassVar[tuple[str, ...]] = (
+        "ext4",
+        "btrfs",
+        "xfs",
+        "exfat",
+        "vfat",
+        "ntfs",
+    )
+
+    def format_refusal(self, part: Partition, fstype: str, confirm: str) -> str | None:
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        if mountpoints:
+            return "Unmount it before formatting."
+        if part.fstype == "crypto_LUKS" and part.children:
+            return "Lock it before formatting the encrypted container."
+        if fstype not in self.FILESYSTEMS:
+            return f"{fstype} cannot be created here."
+        if confirm.strip() != f"/dev/{part.name}":
+            return f"Type /dev/{part.name} exactly to confirm."
+        return None

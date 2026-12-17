@@ -337,6 +337,8 @@ class MainWindow(QMainWindow):
             ),
             ("Rename label", lambda: self.runner.rename(part), None),
             ("Resize", lambda: self.runner.resize(part), None),
+            ("Move", lambda: self.runner.move(part), None),
+            ("Format", lambda: self.runner.format(part), None),
         ]
         name = part.label or f"/dev/{part.name}"
         self.actions_overlay.show_actions(self.rect(), f"Actions · {name}", entries)
