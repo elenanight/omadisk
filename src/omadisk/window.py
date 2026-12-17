@@ -23,7 +23,8 @@ from omadisk.details import DetailsPane
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.eject import EjectManager
 from omadisk.icons import Icons
-from omadisk.mounts import MountManager
+from omadisk.labels import LabelManager
+from omadisk.mounts import LabelGuard, MountManager
 from omadisk.operations import OperationsStrip
 from omadisk.viewport import Viewport
 from omadisk.watcher import DriveWatcher
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
             on_action=self._on_mount_action,
             on_benchmark=self._on_benchmark,
             on_eject=self._on_eject,
+            on_rename=self._on_rename,
         )
         self.details_scroll = QScrollArea()
         self.details_scroll.setWidget(self.details)
@@ -160,7 +162,7 @@ class MainWindow(QMainWindow):
         partitions = sum(count(drive.partitions) for drive in drives)
         self.status.showMessage(
             message
-            or f"{len(drives)} drives · {partitions} partitions · Alt+D toggles details"
+            or f"{len(drives)} drives · {partitions} partitions"
         )
 
         if selected:
@@ -270,6 +272,23 @@ class MainWindow(QMainWindow):
         result = EjectManager().eject(drive)
         self.refresh(result.message)
         QTimer.singleShot(600, lambda: self.refresh(result.message))
+
+    def _on_rename(self, part: Partition) -> None:
+        new_label, accepted = QInputDialog.getText(
+            self,
+            f"Rename /dev/{part.name}",
+            "New label:",
+            QLineEdit.EchoMode.Normal,
+            part.label or "",
+        )
+        if not accepted:
+            return
+        refusal = LabelGuard().rename_refusal(part, new_label)
+        if refusal is not None:
+            self.status.showMessage(refusal)
+            return
+        result = LabelManager().rename(part, new_label)
+        self.refresh(result.message)
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":

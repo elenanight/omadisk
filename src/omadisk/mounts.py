@@ -5,6 +5,32 @@ from typing import ClassVar
 from omadisk.drives import Drive, Partition
 
 
+class LabelGuard:
+    """Decides whether a partition's label may change."""
+
+    MAX_LENGTHS: ClassVar[dict[str, int]] = {
+        "ext4": 16,
+        "btrfs": 256,
+        "exfat": 15,
+        "vfat": 11,
+        "ntfs": 32,
+        "xfs": 12,
+    }
+
+    def rename_refusal(self, part: Partition, new_label: str) -> str | None:
+        if part.fstype not in self.MAX_LENGTHS:
+            return f"{part.fstype or 'This filesystem'} labels cannot be renamed here."
+        if not new_label.strip():
+            return "A label cannot be empty."
+        limit = self.MAX_LENGTHS[part.fstype]
+        if len(new_label) > limit:
+            return f"{part.fstype} labels hold at most {limit} characters."
+        mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
+        if mountpoints and part.fstype in ("exfat", "vfat"):
+            return "Unmount it before renaming — FAT labels change offline."
+        return None
+
+
 class DriveGuard:
     """Decides whether a whole drive may eject or power off."""
 

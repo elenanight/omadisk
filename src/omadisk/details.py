@@ -9,19 +9,23 @@ from PySide6.QtWidgets import (
 
 from omadisk.drives import Drive, Partition
 from omadisk.icons import Icons
-from omadisk.mounts import DriveGuard, MountGuard
+from omadisk.mounts import DriveGuard, LabelGuard, MountGuard
 from omadisk.settings import Settings
 from omadisk.smart import SmartReader
 
 
 class DetailsPane(QWidget):
-    def __init__(self, on_action=None, on_benchmark=None, on_eject=None) -> None:
+    def __init__(
+        self, on_action=None, on_benchmark=None, on_eject=None, on_rename=None
+    ) -> None:
         super().__init__()
         self.on_action = on_action
         self.on_benchmark = on_benchmark
         self.on_eject = on_eject
+        self.on_rename = on_rename
         self.drive_guard = DriveGuard()
         self.guard = MountGuard()
+        self.label_guard = LabelGuard()
         self.form = QFormLayout(self)
         self.title = QLabel("Select a drive or partition")
         self.settings = Settings.load()
@@ -139,6 +143,13 @@ class DetailsPane(QWidget):
                 lambda: self.on_action(part, action) if self.on_action else None
             )
             self.form.addRow("Action", button)
+
+        rename_button = QPushButton("Rename label")
+        rename_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        rename_button.clicked.connect(
+            lambda: self.on_rename(part) if self.on_rename else None
+        )
+        self.form.addRow("", rename_button)
 
         benchmark = QPushButton("Benchmark")
         benchmark.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)

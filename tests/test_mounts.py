@@ -3,7 +3,35 @@ import getpass
 import pytest
 
 from omadisk.drives import Drive, Partition
-from omadisk.mounts import DriveGuard, MountGuard
+from omadisk.mounts import DriveGuard, LabelGuard, MountGuard
+
+
+class TestLabelGuard:
+    def test_ext4_rename_while_mounted_is_fine(self):
+        part = PartitionFactory.make(
+            fstype="ext4",
+            mountpoint="/mnt/games",
+            mountpoints=["/mnt/games"],
+        )
+        assert LabelGuard().rename_refusal(part, "Arcade") is None
+
+    def test_vfat_must_unmount_first(self):
+        part = PartitionFactory.make(
+            fstype="vfat",
+            mountpoint=PartitionFactory.removable_mount("VTOYEFI"),
+            mountpoints=[PartitionFactory.removable_mount("VTOYEFI")],
+        )
+        refusal = LabelGuard().rename_refusal(part, "BOOT")
+        assert "Unmount" in refusal
+
+    def test_label_too_long(self):
+        part = PartitionFactory.make(fstype="vfat")
+        refusal = LabelGuard().rename_refusal(part, "THISLABELISWAYTOOLONG")
+        assert "11 characters" in refusal
+
+    def test_empty_label_refused(self):
+        part = PartitionFactory.make(fstype="ext4")
+        assert "empty" in LabelGuard().rename_refusal(part, "  ")
 
 
 class DriveFactory:
