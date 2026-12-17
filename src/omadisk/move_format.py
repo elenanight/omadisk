@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Partition
 from omadisk.mounts import FormatGuard
 from omadisk.theme import Theme
@@ -93,7 +94,7 @@ class PartitionMap(QWidget):
         self.layout_data = layout
         self.part = part
         self.shift_mib = 0
-        self.setMinimumHeight(64)
+        self.setMinimumHeight(72)
 
     def set_shift(self, shift_mib: int) -> None:
         self.shift_mib = shift_mib
@@ -106,7 +107,7 @@ class PartitionMap(QWidget):
         theme = Theme.load()
         painter = QPainter(self)
         width = self.width()
-        bar_y, bar_h = 18, 28
+        bar_y, bar_h = 22, 28
         painter.setPen(QColor(theme.muted))
         painter.setBrush(QColor(theme.dark_background))
         painter.drawRoundedRect(0, bar_y, width - 1, bar_h, 6, 6)
@@ -146,12 +147,12 @@ class PartitionMap(QWidget):
             painter.setPen(QColor(theme.accent))
             painter.drawRoundedRect(x, bar_y, w, bar_h, 6, 6)
         painter.setPen(QColor(theme.muted))
-        painter.drawText(0, 12, "Disk start")
+        painter.drawText(0, 0, width, 16, Qt.AlignmentFlag.AlignLeft, "Disk start")
         painter.drawText(
             0,
-            12,
+            0,
             width,
-            14,
+            16,
             Qt.AlignmentFlag.AlignRight,
             "Disk end",
         )
@@ -214,13 +215,7 @@ class MoveDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Move")
-        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
-        ok_button.setIcon(ok_button.icon().__class__())
-        cancel_button.setIcon(cancel_button.icon().__class__())
-        ok_button.setObjectName("dialogOk")
-        cancel_button.setObjectName("dialogCancel")
+        DialogButtons.theme(buttons, "Move")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -270,13 +265,7 @@ class FormatDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Format")
-        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
-        ok_button.setIcon(ok_button.icon().__class__())
-        cancel_button.setIcon(cancel_button.icon().__class__())
-        ok_button.setObjectName("dialogOk")
-        cancel_button.setObjectName("dialogCancel")
+        DialogButtons.theme(buttons, "Format")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

@@ -1,7 +1,14 @@
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QDialog, QInputDialog, QLineEdit
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QLineEdit,
+    QVBoxLayout,
+)
 
 from omadisk.benchmark import BenchmarkWorker
+from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import FormatGuard, LabelGuard, MoveGuard, ResizeGuard
@@ -29,15 +36,24 @@ class ActionRunner:
         self.job_worker = None
 
     def rename(self, part: Partition) -> None:
-        new_label, accepted = QInputDialog.getText(
-            self.parent,
-            f"Rename /dev/{part.name}",
-            "New label:",
-            QLineEdit.EchoMode.Normal,
-            part.label or "",
+        dialog = QDialog(self.parent)
+        dialog.setWindowTitle(f"Rename /dev/{part.name}")
+        dialog.setMinimumWidth(360)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("New label:"))
+        entry = QLineEdit(part.label or "")
+        entry.selectAll()
+        layout.addWidget(entry)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
-        if not accepted:
+        DialogButtons.theme(buttons, "Rename")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
+        new_label = entry.text()
         refusal = LabelGuard().rename_refusal(part, new_label)
         if refusal is not None:
             self.show_status(refusal)

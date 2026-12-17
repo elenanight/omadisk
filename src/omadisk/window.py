@@ -4,8 +4,10 @@ from importlib.metadata import version
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
     QHeaderView,
-    QInputDialog,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QScrollArea,
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import (
 from omadisk.actions_overlay import ActionsOverlay
 from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
+from omadisk.dialog_buttons import DialogButtons
 from omadisk.drives import Drive, DriveReader, Partition
 from omadisk.eject import EjectManager
 from omadisk.icons import Icons
@@ -302,14 +305,25 @@ class MainWindow(QMainWindow):
 
     def _on_mount_action(self, part: Partition, action: str) -> None:
         if action == "unlock":
-            passphrase, accepted = QInputDialog.getText(
-                self,
-                f"Unlock /dev/{part.name}",
-                "Passphrase:",
-                QLineEdit.EchoMode.Password,
+            dialog = QDialog(self)
+            dialog.setWindowTitle(f"Unlock /dev/{part.name}")
+            dialog.setMinimumWidth(360)
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(QLabel("Passphrase:"))
+            entry = QLineEdit()
+            entry.setEchoMode(QLineEdit.EchoMode.Password)
+            layout.addWidget(entry)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Cancel
+                | QDialogButtonBox.StandardButton.Ok
             )
-            if not accepted:
+            DialogButtons.theme(buttons, "Unlock")
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            layout.addWidget(buttons)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
+            passphrase = entry.text()
             if not passphrase:
                 self.status.showMessage("No passphrase entered.")
                 return
