@@ -281,8 +281,11 @@ QSpinBox, QDoubleSpinBox {
     margin: 2px 0;
 }
 
-#actionButton:focus, #actionDanger:focus {
+#actionButton:focus, #actionDanger:focus, #formatCard:focus {
+    background-color: $accent;
+    color: $dark_background;
     border: 2px solid $accent;
+    outline: none;
 }
 
 #managedChip {
