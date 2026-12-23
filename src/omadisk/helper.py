@@ -488,6 +488,39 @@ class PrivilegedHelper:
         return True, f"Partition moved on /dev/{drive}. {restored}".strip()
 
     @classmethod
+    def _do_mount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
+        if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
+            return False, "Refusing to mount over a system mountpoint."
+        Path(step["mountpoint"]).mkdir(parents=True, exist_ok=True)
+        ok, output = cls._command(["mount", step["device"], step["mountpoint"]])
+        return ok, output or f"Mounted {step['device']} at {step['mountpoint']}."
+
+    @classmethod
+    def _do_unmount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
+        if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
+            return False, "Refusing to unmount a system mount."
+        ok, output = cls._command(["umount", step["mountpoint"]])
+        return ok, output or f"Unmounted {step['mountpoint']}."
+
+    @classmethod
+    def _do_resize_filesystem(cls, step: dict, state: dict) -> tuple[bool, str]:
+        """ext4 resize with the check resize2fs demands, in-helper."""
+        device, fstype = step["device"], step["fstype"]
+        size_mib = step["size_bytes"] // (1024 * 1024)
+        if fstype != "ext4":
+            return False, f"Helper resize supports ext4, not {fstype}."
+        ok, output = cls._command(["e2fsck", "-fy", device])
+        # e2fsck exit 1 = errors corrected; treat corrected as ok
+        lowered = output.lower()
+        if not ok and not any(w in lowered for w in ("clean", "corrected", "modified")):
+            return (
+                False,
+                f"Filesystem check failed: {output.splitlines()[-1] if output else device}",
+            )
+        ok, output = cls._command(["resize2fs", device, f"{size_mib}M"])
+        return ok, output or f"{device} filesystem resized to {size_mib} MiB."
+
+    @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]
