@@ -79,6 +79,7 @@ class TestMovePartition:
         import subprocess as sp
 
         order = []
+        monkeypatch.setattr(PrivilegedHelper, "_drive_mounts", classmethod(lambda cls, drive: []))
         monkeypatch.setattr(
             PrivilegedHelper, "_do_unmount_drive",
             classmethod(lambda cls, step, state: order.append("unmount") or (True, "")),
@@ -114,6 +115,7 @@ class TestMovePartition:
             classmethod(lambda cls, step, state: (True, "")),
         )
         restored = []
+        monkeypatch.setattr(PrivilegedHelper, "_drive_mounts", classmethod(lambda cls, drive: []))
         monkeypatch.setattr(
             PrivilegedHelper, "_restore_mounts",
             classmethod(lambda cls, state: restored.append(True) or (True, "back")),
@@ -130,3 +132,17 @@ class TestMovePartition:
             {"drive": "sdb", "number": 2, "new_start": 409600}, {}
         )
         assert not ok and restored and "nope" in message
+
+
+class TestDriveMounts:
+    def test_discovers_mounted_partitions(self, monkeypatch):
+        import subprocess as sp
+        payload = "{\"blockdevices\":[{\"name\":\"sdb\",\"mountpoints\":[null],\"children\":[{\"name\":\"sdb1\",\"mountpoints\":[\"/run/media/elena/Projects\"]},{\"name\":\"sdb2\",\"mountpoints\":[\"/mnt/games3\"]}]}]}"
+        monkeypatch.setattr(
+            "omadisk.helper.subprocess.run",
+            lambda args, **kw: sp.CompletedProcess(args, 0, payload, ""),
+        )
+        assert PrivilegedHelper._drive_mounts("sdb") == [
+            {"device": "/dev/sdb1", "mountpoint": "/run/media/elena/Projects"},
+            {"device": "/dev/sdb2", "mountpoint": "/mnt/games3"},
+        ]

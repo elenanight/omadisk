@@ -198,7 +198,6 @@ class MainWindow(QMainWindow):
             self.tree.addTopLevelItem(top)
             top.setExpanded(True)
         self.tree.expandAll()
-        self.tree.resizeColumnToContents(0)
 
         def count(parts: list[Partition]) -> int:
             return sum(1 + count(part.children) for part in parts)
