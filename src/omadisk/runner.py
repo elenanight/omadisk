@@ -62,19 +62,28 @@ class ActionRunner:
         self._busy = False
 
     def _enqueue(self, title: str, starter) -> None:
-        """Append a job; runs now if idle, else stacks in order."""
-        if self._busy:
-            self._queue.append((title, starter))
-            self.operations.set_queue([t for t, _ in self._queue])
-            self.show_status(f"Queued: {title} ({len(self._queue)} waiting)")
+        """Append a job to the queue; nothing runs until Start."""
+        self._queue.append((title, starter))
+        self.operations.set_queue([t for t, _ in self._queue], running=self._busy)
+        self.show_status(
+            f"Queued: {title} ({len(self._queue)} waiting) — hit Start queue."
+            if not self._busy
+            else f"Queued: {title} ({len(self._queue)} waiting)"
+        )
+
+    def start_queue(self) -> None:
+        if self._busy or not self._queue:
             return
         self._busy = True
+        title, starter = self._queue.pop(0)
+        self.operations.set_queue([t for t, _ in self._queue], running=True)
+        self.show_status(f"Starting queue: {title}")
         starter()
 
     def _job_finished(self) -> None:
         if self._queue:
             title, starter = self._queue.pop(0)
-            self.operations.set_queue([t for t, _ in self._queue])
+            self.operations.set_queue([t for t, _ in self._queue], running=True)
             self.show_status(f"Next in queue: {title}")
             starter()
             return

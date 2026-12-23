@@ -59,6 +59,7 @@ class OperationsStrip(QWidget):
 
     pause_clicked = Signal()
     cancel_clicked = Signal()
+    start_clicked = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -72,6 +73,9 @@ class OperationsStrip(QWidget):
         self.bar.setTextVisible(True)
         self.bar.setFormat("Idle")
 
+        self.start_button = QPushButton("Start queue")
+        self.start_button.setEnabled(False)
+        self.start_button.clicked.connect(self.start_clicked.emit)
         self.pause_button = QPushButton("Pause")
         self.cancel_button = QPushButton("Cancel")
         self.pause_button.clicked.connect(self.pause_clicked.emit)
@@ -81,6 +85,7 @@ class OperationsStrip(QWidget):
         buttons = QHBoxLayout()
         buttons.addWidget(self.label, 1)
         buttons.addWidget(self.queue_label)
+        buttons.addWidget(self.start_button)
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.cancel_button)
 
@@ -101,10 +106,13 @@ class OperationsStrip(QWidget):
         self.pause_button.setEnabled(enabled)
         self.cancel_button.setEnabled(enabled)
 
-    def set_queue(self, titles: list[str]) -> None:
+    def set_queue(self, titles: list[str], running: bool = False) -> None:
         self.queue_label.setText(
             f"Queued: {len(titles)} — {', '.join(titles)}" if titles else ""
         )
+        self.start_button.setEnabled(bool(titles) and not running)
+        if titles:
+            self.setVisible(True)
 
     def show_idle(self) -> None:
         self._ticker.stop()

@@ -15,8 +15,12 @@ def test_jobs_stack_in_order():
     runner._enqueue("first", lambda: ran.append("first"))
     runner._enqueue("second", lambda: ran.append("second"))
     runner._enqueue("third", lambda: ran.append("third"))
+    assert ran == []
+    assert strip.start_button.isEnabled()
+    assert "first" in strip.queue_label.text()
+    runner.start_queue()
     assert ran == ["first"]
-    assert "second" in strip.queue_label.text()
+    assert not strip.start_button.isEnabled()
     runner._job_finished()
     assert ran == ["first", "second"]
     runner._job_finished()
