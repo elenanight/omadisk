@@ -74,6 +74,16 @@ class DriveReader:
             drives.append(drive)
         return drives
 
+    @staticmethod
+    def _number(node: dict) -> int | None:
+        if node.get("partn"):
+            return node["partn"]
+        # lsblk sometimes omits PARTN (seen live on a USB partition);
+        # derive it from the device name: sdb1 -> 1, nvme0n1p2 -> 2.
+        name, parent = node["name"], node.get("pkname") or ""
+        suffix = name.removeprefix(parent).removeprefix("p")
+        return int(suffix) if suffix.isdigit() else None
+
     def _partition(self, node: dict) -> Partition:
         mountpoints = [m for m in node.get("mountpoints") or [] if m]
         return Partition(
@@ -90,6 +100,6 @@ class DriveReader:
             children=[self._partition(child) for child in node.get("children", [])],
             path=node.get("path"),
             parent_name=node.get("pkname"),
-            number=node.get("partn"),
+            number=self._number(node),
             start_sectors=node.get("start"),
         )

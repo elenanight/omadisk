@@ -375,6 +375,59 @@ class PrivilegedHelper:
         )
 
     @classmethod
+    def _drive_mounts(cls, drive: str) -> list[dict]:
+        result = subprocess.run(
+            ["lsblk", "--json", "-o", "NAME,MOUNTPOINTS", f"/dev/{drive}"],
+            capture_output=True, text=True, check=False,
+        )
+        mounts = []
+        try:
+            devices = json.loads(result.stdout)["blockdevices"]
+        except (json.JSONDecodeError, KeyError):
+            return mounts
+        def walk(node):
+            for mountpoint in node.get("mountpoints") or []:
+                if mountpoint:
+                    mounts.append(
+                        {"device": f"/dev/{node['name']}", "mountpoint": mountpoint}
+                    )
+            for child in node.get("children", []):
+                walk(child)
+        for device in devices:
+            walk(device)
+        return mounts
+
+    @classmethod
+    def _do_move_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive, number = step["drive"], step["number"]
+        new_start = step["new_start"]
+        ok, message = cls._do_unmount_drive(
+            {"drive": drive, "mounts": cls._drive_mounts(drive)}, state
+        )
+        if not ok:
+            return False, message
+        result = subprocess.run(
+            ["sfdisk", "--force", "--move-data", "--move-use-fsync",
+             f"/dev/{drive}", "-N", str(number)],
+            input=f"{new_start},\n", capture_output=True, text=True, check=False,
+        )
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        _restored_ok, restored = cls._restore_mounts(state)
+        if result.returncode != 0 or "has not been moved" in (
+            result.stderr + result.stdout
+        ):
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            reason = detail[-1] if detail else "sfdisk refused."
+            if "has not been moved" in reason:
+                reason = (
+                    "the partition start did not change — there may be "
+                    "no free space in that direction, or the shift was "
+                    "smaller than the alignment"
+                )
+            return False, f"Move failed: {reason}. {restored}".strip()
+        return True, f"Partition moved on /dev/{drive}. {restored}".strip()
+
+    @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]

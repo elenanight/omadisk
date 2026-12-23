@@ -231,11 +231,26 @@ class TestMountGuard:
 
 
 class TestMoveGuard:
-    def test_mounted_partition_cannot_move(self):
+    def test_mounted_partition_can_move(self):
+        # Helper unmounts the drive and mounts back; no manual step.
         part = PartitionFactory.make(
-            mountpoint="/mnt/games", mountpoints=["/mnt/games"]
+            mountpoint="/mnt/games",
+            mountpoints=["/mnt/games"],
+            parent_name="sdb",
+            number=1,
+            start_sectors=2048,
         )
-        assert "Unmount" in MoveGuard().move_refusal(part, 100)
+        assert MoveGuard().move_refusal(part, 100) is None
+
+    def test_system_partition_cannot_move(self):
+        part = PartitionFactory.make(
+            mountpoint="/",
+            mountpoints=["/"],
+            parent_name="nvme0n1",
+            number=2,
+            start_sectors=2048,
+        )
+        assert "running system" in MoveGuard().move_refusal(part, 100)
 
     def test_unmounted_partition_can_move(self):
         part = PartitionFactory.make(

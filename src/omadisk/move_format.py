@@ -25,6 +25,12 @@ from omadisk.theme import Theme
 from omadisk.udisks import UDisks
 
 
+def _wrapped(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
 @dataclass
 class DiskSegment:
     name: str
@@ -105,14 +111,45 @@ class DiskLayout:
 
 
 class PartitionMap(QWidget):
-    """A GParted-style bar: disk, partitions, and the move ghost."""
+    """A GParted-style bar: drag the partition, ghost shows landing."""
+
+    shift_dragged = Signal(int)
 
     def __init__(self, layout: DiskLayout, part: Partition, parent=None) -> None:
         super().__init__(parent)
         self.layout_data = layout
         self.part = part
         self.shift_mib = 0
+        self._drag_start_x: int | None = None
+        self._drag_start_shift = 0
         self.setMinimumHeight(72)
+        self.setCursor(Qt.CursorShape.SizeHorCursor)
+        self.setToolTip("Drag the highlighted partition left or right.")
+
+    def shift_for_drag(self, dx_pixels: int, width: int) -> int:
+        low, high = self.layout_data.bounds_mib(self.part)
+        mib = 1024 * 1024
+        delta = int(dx_pixels / max(1, width) * self.layout_data.size_bytes / mib)
+        return max(low, min(high, self._drag_start_shift + delta))
+
+    def mousePressEvent(self, event) -> None:
+        self._drag_start_x = int(event.position().x())
+        self._drag_start_shift = self.shift_mib
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_start_x is None:
+            return
+        shift = self.shift_for_drag(
+            int(event.position().x()) - self._drag_start_x, self.width()
+        )
+        self.set_shift(shift)
+        self.shift_dragged.emit(shift)
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_start_x = None
+        event.accept()
 
     def set_shift(self, shift_mib: int) -> None:
         self.shift_mib = shift_mib
@@ -201,10 +238,12 @@ class MoveDialog(QDialog):
         self.setMinimumWidth(420)
         layout = QVBoxLayout(self)
         layout.addWidget(
-            QLabel(
+            _wrapped(
                 f"Move {part.label or part.name} ({part.size}) on "
                 f"/dev/{part.parent_name}. Every block is copied; "
-                "this can take a long time and must not be interrupted."
+                "this can take a long time and must not be interrupted. "
+                "Mounted partitions on this drive unmount first "
+                "and mount back after."
             )
         )
         self.disk_layout = DiskLayout(part.parent_name)
@@ -222,10 +261,11 @@ class MoveDialog(QDialog):
         layout.addWidget(QLabel("Shift by (negative = toward disk start):"))
         layout.addWidget(self.shift)
         self.slider.valueChanged.connect(self._shift_changed)
+        self.map.shift_dragged.connect(self._shift_changed)
         self.shift.valueChanged.connect(self._shift_changed)
         if low == 0 and high == 0:
             layout.addWidget(
-                QLabel("No free space beside it — resize a neighbor first.")
+                _wrapped("No free space beside it — resize a neighbor first.")
             )
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
@@ -257,7 +297,7 @@ class FormatDialog(QDialog):
         self.setMinimumWidth(420)
         layout = QVBoxLayout(self)
         layout.addWidget(
-            QLabel(
+            _wrapped(
                 f"Formatting {part.label or part.name} ({part.size}) "
                 "erases everything on it. This cannot be undone."
             )
@@ -308,7 +348,7 @@ class FormatDialog(QDialog):
 
 
 class MoveWorker(QThread):
-    """Moves partition data with sfdisk --move-data under pkexec."""
+    """Moves via the helper: unmount drive, move data, mount back."""
 
     finished_ok = Signal(str)
     failed = Signal(str)
@@ -319,31 +359,35 @@ class MoveWorker(QThread):
         self.shift_mib = shift_mib
 
     def run(self) -> None:
-        new_start = self.part.start_sectors + self.shift_mib * 2048
-        result = subprocess.run(
-            [
-                "pkexec",
-                "sfdisk",
-                "--move-data",
-                "--move-use-fsync",
-                f"/dev/{self.part.parent_name}",
-                "-N",
-                str(self.part.number),
-            ],
-            input=f"{new_start},\n",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout).strip().splitlines()
-            self.failed.emit(
-                f"Move failed: {detail[-1] if detail else 'sfdisk refused.'}"
+        from omadisk.helper import run_privileged
+
+        plan = {
+            "steps": [
+                {
+                    "name": "Move partition",
+                    "action": "move_partition",
+                    "drive": self.part.parent_name,
+                    "number": self.part.number,
+                    "new_start": self.part.start_sectors + self.shift_mib * 2048,
+                }
+            ]
+        }
+        result = run_privileged(plan)
+        message = "Move did not report."
+        ok = False
+        for line in result.stdout.splitlines():
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ok, message = report["ok"], report["message"]
+        if ok:
+            self.finished_ok.emit(
+                f"{self.part.label or self.part.name} moved {self.shift_mib:+} MiB. "
+                + message
             )
-            return
-        self.finished_ok.emit(
-            f"{self.part.label or self.part.name} moved {self.shift_mib:+} MiB."
-        )
+        else:
+            self.failed.emit(message)
 
 
 class FormatWorker(QThread):
@@ -403,7 +447,7 @@ class CreatePartitionDialog(QDialog):
         layout = QVBoxLayout(self)
         free_mib = free_bytes // (1024 * 1024)
         layout.addWidget(
-            QLabel(f"Largest free space on /dev/{drive_name}: {free_mib} MiB.")
+            _wrapped(f"Largest free space on /dev/{drive_name}: {free_mib} MiB.")
         )
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(16, free_mib)
