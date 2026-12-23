@@ -66,6 +66,19 @@ class PrivilegedOps:
             ]
         )
 
+    @classmethod
+    def delete_partition(cls, drive: str, number: int):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Delete partition",
+                    "action": "delete_partition",
+                    "drive": drive,
+                    "number": number,
+                }
+            ]
+        )
+
     @staticmethod
     def session_active() -> bool:
         return HelperSession.active() is not None

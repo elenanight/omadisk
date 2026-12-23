@@ -158,9 +158,18 @@ class ActionRunner:
             self.remount_part = part
 
         def start_resize():
+            # Re-read the partition: mountpoints move between queue and start.
+            from omadisk.drives import DriveReader
+
+            fresh = part
+            for drive in DriveReader().read():
+                for candidate in drive.partitions:
+                    if candidate.name == part.name:
+                        fresh = candidate
             if getattr(self, "_unmount_before_resize", None) is part:
+                part_ref = fresh
                 self._unmount_before_resize = None
-                result = MountManager().run(part, "unmount")
+                result = MountManager().run(part_ref, "unmount")
                 if not result.ok:
                     self.show_status(result.message)
                     self._job_finished()

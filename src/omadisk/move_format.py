@@ -600,6 +600,21 @@ class DeleteWorker(QThread):
         self.part = part
 
     def run(self) -> None:
+        from omadisk.privileged import PrivilegedOps
+
+        if (
+            PrivilegedOps.session_active()
+            and self.part.parent_name
+            and self.part.number
+        ):
+            result = PrivilegedOps.delete_partition(
+                self.part.parent_name, self.part.number
+            )
+            if result.returncode == 0:
+                self.finished_ok.emit(f"/dev/{self.part.name} deleted.")
+            else:
+                self.failed.emit("Delete failed in helper session.")
+            return
         result = subprocess.run(
             [
                 "busctl",
