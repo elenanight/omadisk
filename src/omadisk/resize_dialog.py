@@ -15,6 +15,12 @@ from omadisk.drives import Partition
 from omadisk.mounts import ResizeGuard
 
 
+def _wrapped(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
 class ResizeDialog(QDialog):
     """Slider and boxes for choosing a new filesystem size."""
 
@@ -30,7 +36,7 @@ class ResizeDialog(QDialog):
         self.setWindowTitle(f"Resize {name}")
         layout = QVBoxLayout(self)
         layout.addWidget(
-            QLabel(
+            _wrapped(
                 f"{name} (/dev/{part.name}), {part.fstype}, {self.current_gib:.1f} GiB"
             )
         )
