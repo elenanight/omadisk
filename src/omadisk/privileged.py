@@ -79,6 +79,18 @@ class PrivilegedOps:
             ]
         )
 
+    @classmethod
+    def cleanup_fstab(cls, known_uuids: list[str]):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Clean stale fstab entries",
+                    "action": "cleanup_fstab",
+                    "known_uuids": known_uuids,
+                }
+            ]
+        )
+
     @staticmethod
     def session_active() -> bool:
         return HelperSession.active() is not None

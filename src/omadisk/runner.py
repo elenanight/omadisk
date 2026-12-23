@@ -73,6 +73,28 @@ class ActionRunner:
         from omadisk.helper import HelperSession
 
         self._session = HelperSession()
+
+        # Auto-release stale fstab entries first, inside the session.
+        def cleanup():
+            from omadisk.drives import DriveReader
+            from omadisk.privileged import PrivilegedOps
+
+            uuids = [
+                part.uuid
+                for drive in DriveReader().read()
+                for part in drive.partitions
+                if part.uuid
+            ] + [
+                child.uuid
+                for drive in DriveReader().read()
+                for part in drive.partitions
+                for child in part.children
+                if child.uuid
+            ]
+            PrivilegedOps.cleanup_fstab(uuids)
+            self._job_finished()
+
+        self._queue.insert(0, ("Clean stale fstab entries", cleanup))
         self._busy = True
         title, starter = self._queue.pop(0)
         self.operations.set_queue([t for t, _ in self._queue], running=True)

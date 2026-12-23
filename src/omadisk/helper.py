@@ -559,6 +559,30 @@ class PrivilegedHelper:
         return ok, output or f"{device} filesystem resized to {size_mib} MiB."
 
     @classmethod
+    def _do_cleanup_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
+        """Auto-release stale /mnt fstab entries whose UUID is gone."""
+        known = set(step.get("known_uuids", []))
+        fstab = Path("/etc/fstab")
+        lines = fstab.read_text().splitlines()
+        kept, removed = [], []
+        for line in lines:
+            parts = line.split()
+            if (
+                len(parts) >= 2
+                and parts[0].startswith("UUID=")
+                and parts[1].startswith(("/mnt/", "/run/media/"))
+                and parts[0][5:] not in known
+            ):
+                removed.append(parts[1])
+                continue
+            kept.append(line)
+        if not removed:
+            return True, "fstab clean — no stale entries."
+        Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
+        fstab.write_text("\n".join(kept) + "\n")
+        return True, f"Released stale fstab entries: {', '.join(removed)}."
+
+    @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]

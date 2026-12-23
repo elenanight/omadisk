@@ -13,6 +13,10 @@ def test_jobs_stack_in_order(monkeypatch):
         "omadisk.helper.HelperSession",
         lambda: type("S", (), {"close": lambda self: None})(),
     )
+    monkeypatch.setattr(
+        "omadisk.privileged.PrivilegedOps.cleanup_fstab",
+        classmethod(lambda cls, uuids: None),
+    )
     strip = OperationsStrip()
     runner = ActionRunner(strip, lambda m: None, lambda m: None)
     ran = []
@@ -23,7 +27,7 @@ def test_jobs_stack_in_order(monkeypatch):
     assert strip.start_button.isEnabled()
     assert "3 waiting" in strip.queue_label.text()
     runner.start_queue()
-    assert ran == ["first"]
+    assert ran == ["first"]  # cleanup auto-job ran before it
     assert not strip.start_button.isEnabled()
     runner._job_finished()
     assert ran == ["first", "second"]
