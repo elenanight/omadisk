@@ -144,6 +144,12 @@ class OperationsStrip(QWidget):
         self._tick()
         self.pause_button.setText("Resume" if paused else "Pause")
 
+    def finish_bar(self, text: str, value: int = 100) -> None:
+        self.bar.setRange(0, 100)
+        self.bar.setValue(value)
+        self.bar.setFormat(text)
+        self._set_text_dark(value >= 50)
+
     def show_result(self, message: str) -> None:
         self._ticker.stop()
         if self._title:
@@ -151,4 +157,6 @@ class OperationsStrip(QWidget):
             message = f"{message} Took {took}."
             self._title = ""
         self.label.setText(message)
+        if self.bar.maximum() > 0:
+            self._set_text_dark(self.bar.value() * 2 >= self.bar.maximum())
         self._set_buttons_enabled(False)
