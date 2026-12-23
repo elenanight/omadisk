@@ -72,3 +72,61 @@ class TestChangeMountpoint:
     def test_adds_line_when_missing(self):
         out = PrivilegedHelper.rewrite_fstab("", "abc", "/dev/sdb1", "/mnt/games", "ext4")
         assert out.startswith("UUID=abc /mnt/games ext4")
+
+
+class TestMovePartition:
+    def test_unmounts_moves_with_force_and_restores(self, monkeypatch):
+        import subprocess as sp
+
+        order = []
+        monkeypatch.setattr(
+            PrivilegedHelper, "_do_unmount_drive",
+            classmethod(lambda cls, step, state: order.append("unmount") or (True, "")),
+        )
+        monkeypatch.setattr(
+            PrivilegedHelper, "_restore_mounts",
+            classmethod(lambda cls, state: order.append("restore") or (True, "back")),
+        )
+        monkeypatch.setattr(
+            PrivilegedHelper, "_command",
+            classmethod(lambda cls, args, stdin=None: (True, "")),
+        )
+        seen = {}
+        def fake_run(args, **kwargs):
+            seen["args"] = args
+            seen["input"] = kwargs.get("input")
+            order.append("sfdisk")
+            return sp.CompletedProcess(args, 0, "", "")
+        monkeypatch.setattr("omadisk.helper.subprocess.run", fake_run)
+        ok, _message = PrivilegedHelper._do_move_partition(
+            {"drive": "sdb", "number": 2, "new_start": 409600}, {}
+        )
+        assert ok
+        assert order == ["unmount", "sfdisk", "restore"]
+        assert "--force" in seen["args"] and "--move-data" in seen["args"]
+        assert seen["input"] == "409600,\n"
+
+    def test_failed_move_still_restores_mounts(self, monkeypatch):
+        import subprocess as sp
+
+        monkeypatch.setattr(
+            PrivilegedHelper, "_do_unmount_drive",
+            classmethod(lambda cls, step, state: (True, "")),
+        )
+        restored = []
+        monkeypatch.setattr(
+            PrivilegedHelper, "_restore_mounts",
+            classmethod(lambda cls, state: restored.append(True) or (True, "back")),
+        )
+        monkeypatch.setattr(
+            PrivilegedHelper, "_command",
+            classmethod(lambda cls, args, stdin=None: (True, "")),
+        )
+        monkeypatch.setattr(
+            "omadisk.helper.subprocess.run",
+            lambda args, **kw: sp.CompletedProcess(args, 1, "", "sfdisk: nope"),
+        )
+        ok, message = PrivilegedHelper._do_move_partition(
+            {"drive": "sdb", "number": 2, "new_start": 409600}, {}
+        )
+        assert not ok and restored and "nope" in message

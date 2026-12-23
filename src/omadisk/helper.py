@@ -375,6 +375,28 @@ class PrivilegedHelper:
         )
 
     @classmethod
+    def _do_move_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive, number = step["drive"], step["number"]
+        new_start = step["new_start"]
+        ok, message = cls._do_unmount_drive({"drive": drive}, state)
+        if not ok:
+            return False, message
+        result = subprocess.run(
+            ["sfdisk", "--force", "--move-data", "--move-use-fsync",
+             f"/dev/{drive}", "-N", str(number)],
+            input=f"{new_start},\n", capture_output=True, text=True, check=False,
+        )
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        _restored_ok, restored = cls._restore_mounts(state)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            return False, (
+                f"Move failed: {detail[-1] if detail else 'sfdisk refused.'} "
+                f"{restored}"
+            ).strip()
+        return True, f"Partition moved on /dev/{drive}. {restored}".strip()
+
+    @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]

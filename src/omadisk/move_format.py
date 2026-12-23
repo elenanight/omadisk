@@ -204,7 +204,9 @@ class MoveDialog(QDialog):
             QLabel(
                 f"Move {part.label or part.name} ({part.size}) on "
                 f"/dev/{part.parent_name}. Every block is copied; "
-                "this can take a long time and must not be interrupted."
+                "this can take a long time and must not be interrupted. "
+                "Mounted partitions on this drive unmount first "
+                "and mount back after."
             )
         )
         self.disk_layout = DiskLayout(part.parent_name)
@@ -308,7 +310,7 @@ class FormatDialog(QDialog):
 
 
 class MoveWorker(QThread):
-    """Moves partition data with sfdisk --move-data under pkexec."""
+    """Moves via the helper: unmount drive, move data, mount back."""
 
     finished_ok = Signal(str)
     failed = Signal(str)
@@ -319,31 +321,35 @@ class MoveWorker(QThread):
         self.shift_mib = shift_mib
 
     def run(self) -> None:
-        new_start = self.part.start_sectors + self.shift_mib * 2048
-        result = subprocess.run(
-            [
-                "pkexec",
-                "sfdisk",
-                "--move-data",
-                "--move-use-fsync",
-                f"/dev/{self.part.parent_name}",
-                "-N",
-                str(self.part.number),
-            ],
-            input=f"{new_start},\n",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout).strip().splitlines()
-            self.failed.emit(
-                f"Move failed: {detail[-1] if detail else 'sfdisk refused.'}"
+        from omadisk.helper import run_privileged
+
+        plan = {
+            "steps": [
+                {
+                    "name": "Move partition",
+                    "action": "move_partition",
+                    "drive": self.part.parent_name,
+                    "number": self.part.number,
+                    "new_start": self.part.start_sectors + self.shift_mib * 2048,
+                }
+            ]
+        }
+        result = run_privileged(plan)
+        message = "Move did not report."
+        ok = False
+        for line in result.stdout.splitlines():
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ok, message = report["ok"], report["message"]
+        if ok:
+            self.finished_ok.emit(
+                f"{self.part.label or self.part.name} moved {self.shift_mib:+} MiB. "
+                + message
             )
-            return
-        self.finished_ok.emit(
-            f"{self.part.label or self.part.name} moved {self.shift_mib:+} MiB."
-        )
+        else:
+            self.failed.emit(message)
 
 
 class FormatWorker(QThread):

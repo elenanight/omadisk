@@ -268,8 +268,8 @@ class MoveGuard:
 
     def move_refusal(self, part: Partition, shift_mib: int) -> str | None:
         mountpoints = part.mountpoints or ([part.mountpoint] if part.mountpoint else [])
-        if mountpoints:
-            return "Unmount it before moving — every block has to travel."
+        if any(m in MountGuard.SYSTEM_MOUNTPOINTS for m in mountpoints):
+            return "This partition holds the running system. It cannot move."
         if part.fstype == "crypto_LUKS" and part.children:
             return "Lock it before moving the encrypted container."
         if (
