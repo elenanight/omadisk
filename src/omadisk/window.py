@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_right_click)
         self.tree.installEventFilter(self)
+        self.tree.viewport().installEventFilter(self)
 
         self.details = DetailsPane()
         self.details_scroll = QScrollArea()
@@ -315,9 +316,9 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, watched, event) -> bool:
         if (
-            watched is self.tree
+            watched in (self.tree, self.tree.viewport())
             and event.type() == QEvent.Type.KeyPress
-            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Menu)
             and self.tree.currentItem() is not None
         ):
             self._show_actions()
@@ -325,7 +326,9 @@ class MainWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def _on_right_click(self, position) -> None:
-        item = self.tree.itemAt(position)
+        # Signal position is in tree coordinates (header included);
+        # itemAt wants viewport coordinates. Unmapped, it lands a row low.
+        item = self.tree.itemAt(self.tree.viewport().mapFrom(self.tree, position))
         if item is None:
             return
         self.tree.setCurrentItem(item)
@@ -517,6 +520,15 @@ class MainWindow(QMainWindow):
             ),
             ("Delete", lambda: self.runner.delete(part), None),
         ]
+        if MountGuard().fstab_mountpoint(part) is not None or part.mountpoint:
+            entries.insert(
+                3,
+                (
+                    "Change mount point",
+                    lambda: self.runner.change_mountpoint(part),
+                    None,
+                ),
+            )
         if MountGuard().fstab_mountpoint(part) is not None:
             entries.append(
                 (

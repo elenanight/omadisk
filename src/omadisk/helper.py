@@ -275,6 +275,12 @@ class PrivilegedHelper:
                 with fstab.open("a") as handle:
                     handle.write(line + "\n")
         device = state.get("device", "")
+        occupied = subprocess.run(
+            ["findmnt", "-rn", "-o", "SOURCE", "--target", mountpoint],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()
+        if occupied and occupied != device:
+            return False, f"{mountpoint} is already used by {occupied}."
         cls._command(["udevadm", "settle", "--timeout=10"])
         current = subprocess.run(
             ["findmnt", "-rn", "-o", "TARGET", "--source", device],
@@ -292,6 +298,81 @@ class PrivilegedHelper:
         owner = step["owner"]
         cls._command(["chown", f"{owner}:{owner}", mountpoint])
         return True, f"Mounted at {mountpoint}, owned by {owner}."
+
+    @staticmethod
+    def rewrite_fstab(text: str, uuid: str, device: str, new: str, fstype: str) -> str:
+        lines = text.splitlines()
+        out = []
+        found = False
+        for line in lines:
+            fields = line.split()
+            if (
+                len(fields) >= 2
+                and not line.lstrip().startswith("#")
+                and fields[0] in (f"UUID={uuid}", device)
+            ):
+                fields[0] = f"UUID={uuid}" if uuid else device
+                fields[1] = new
+                while len(fields) < 6:
+                    fields.append("0")
+                out.append(" ".join(fields))
+                found = True
+            else:
+                out.append(line)
+        if not found:
+            source = f"UUID={uuid}" if uuid else device
+            out.append(
+                f"{source} {new} {fstype} "
+                "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
+            )
+        return "\n".join(out) + "\n"
+
+    @classmethod
+    def _do_change_mountpoint(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device, old, new = step["device"], step.get("old", ""), step["new"]
+        if not new.startswith("/") or any(c.isspace() for c in new):
+            return False, "Mount point must be a full path without spaces."
+        if new in cls.SYSTEM_MOUNTPOINTS:
+            return False, f"{new} is a system mount. Refusing."
+        occupied = subprocess.run(
+            ["findmnt", "-rn", "-o", "SOURCE", "--target", new],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()
+        if occupied and occupied != device:
+            return False, f"{new} already has {occupied} mounted on it."
+        fstab = Path("/etc/fstab")
+        original = fstab.read_text()
+        Path("/etc/fstab.omadisk-backup").write_text(original)
+        fstab.write_text(
+            cls.rewrite_fstab(original, step.get("uuid", ""), device, new, step["fstype"])
+        )
+        current = subprocess.run(
+            ["findmnt", "-rn", "-o", "TARGET", "--source", device],
+            capture_output=True, text=True, check=False,
+        ).stdout.splitlines()
+        for mountpoint in current:
+            ok, output = cls._command(["umount", mountpoint])
+            if not ok:
+                fstab.write_text(original)
+                return False, (
+                    f"Could not unmount {device} from {mountpoint}. "
+                    f"Close anything using it, then try again. {output}"
+                ).strip()
+        Path(new).mkdir(parents=True, exist_ok=True)
+        ok, output = cls._command(["mount", device, new])
+        if not ok:
+            fstab.write_text(original)
+            if old:
+                Path(old).mkdir(parents=True, exist_ok=True)
+                cls._command(["mount", device, old])
+            return False, f"Could not mount {device} at {new}. {output}".strip()
+        owner = step.get("owner", "")
+        if owner:
+            cls._command(["chown", f"{owner}:{owner}", new])
+        return True, (
+            f"Mount point renamed: {old or device} → {new}. "
+            "fstab updated (backup: /etc/fstab.omadisk-backup)."
+        )
 
     @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:

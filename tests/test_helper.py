@@ -60,3 +60,15 @@ class TestPlanStream:
         first = time.monotonic() - started
         assert stream.wait_step("Two") == (True, "Two")
         assert first < 0.09  # step one returned before step two finished
+
+
+class TestChangeMountpoint:
+    def test_rewrite_existing_fstab_line(self):
+        text = "UUID=abc /mnt/games ext4 defaults,nofail 0 2\nUUID=xyz /mnt/dev ext4 defaults 0 2\n"
+        out = PrivilegedHelper.rewrite_fstab(text, "abc", "/dev/sdb1", "/mnt/games3", "ext4")
+        assert "UUID=abc /mnt/games3 ext4 defaults,nofail 0 2" in out
+        assert "/mnt/dev" in out
+
+    def test_adds_line_when_missing(self):
+        out = PrivilegedHelper.rewrite_fstab("", "abc", "/dev/sdb1", "/mnt/games", "ext4")
+        assert out.startswith("UUID=abc /mnt/games ext4")
