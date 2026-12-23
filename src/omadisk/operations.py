@@ -1,4 +1,6 @@
-from PySide6.QtCore import Signal
+import time
+
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -7,6 +9,49 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+class JobTimer:
+    """Elapsed time for one operation, paused time excluded."""
+
+    def __init__(self) -> None:
+        self._started: float | None = None
+        self._banked = 0.0
+
+    def start(self) -> None:
+        self._started = time.monotonic()
+        self._banked = 0.0
+
+    def pause(self) -> None:
+        if self._started is not None:
+            self._banked += time.monotonic() - self._started
+            self._started = None
+
+    def resume(self) -> None:
+        if self._started is None:
+            self._started = time.monotonic()
+
+    def stop(self) -> float:
+        self.pause()
+        return self._banked
+
+    @property
+    def running(self) -> bool:
+        return self._started is not None
+
+    @property
+    def elapsed(self) -> float:
+        live = time.monotonic() - self._started if self._started else 0.0
+        return self._banked + live
+
+    @staticmethod
+    def format(seconds: float) -> str:
+        total = max(0, int(seconds))
+        hours, rest = divmod(total, 3600)
+        minutes, secs = divmod(rest, 60)
+        if hours:
+            return f"{hours}:{minutes:02d}:{secs:02d}"
+        return f"{minutes}:{secs:02d}"
 
 
 class OperationsStrip(QWidget):
@@ -39,6 +84,11 @@ class OperationsStrip(QWidget):
 
         layout.addLayout(buttons)
         layout.addWidget(self.bar)
+        self._title = ""
+        self._timer = JobTimer()
+        self._ticker = QTimer(self)
+        self._ticker.setInterval(1000)
+        self._ticker.timeout.connect(self._tick)
         self.setMaximumHeight(96)
         self.setVisible(False)
         self._set_buttons_enabled(False)
@@ -48,6 +98,8 @@ class OperationsStrip(QWidget):
         self.cancel_button.setEnabled(enabled)
 
     def show_idle(self) -> None:
+        self._ticker.stop()
+        self._title = ""
         self.label.setText("No operations running")
         self._set_text_dark(False)
         self.bar.setRange(0, 100)
@@ -56,7 +108,10 @@ class OperationsStrip(QWidget):
         self._set_buttons_enabled(False)
 
     def show_job(self, title: str) -> None:
-        self.label.setText(title)
+        self._title = title
+        self._timer.start()
+        self._ticker.start()
+        self._tick()
         self._set_text_dark(False)
         self.bar.setValue(0)
         self.bar.setFormat("Starting…")
@@ -76,9 +131,32 @@ class OperationsStrip(QWidget):
         self.bar.style().unpolish(self.bar)
         self.bar.style().polish(self.bar)
 
+    def _tick(self) -> None:
+        if self._title:
+            elapsed = JobTimer.format(self._timer.elapsed)
+            self.label.setText(f"{self._title} · {elapsed} elapsed")
+
     def set_paused(self, paused: bool) -> None:
+        if paused:
+            self._timer.pause()
+        elif self._title:
+            self._timer.resume()
+        self._tick()
         self.pause_button.setText("Resume" if paused else "Pause")
 
+    def finish_bar(self, text: str, value: int = 100) -> None:
+        self.bar.setRange(0, 100)
+        self.bar.setValue(value)
+        self.bar.setFormat(text)
+        self._set_text_dark(value >= 50)
+
     def show_result(self, message: str) -> None:
+        self._ticker.stop()
+        if self._title:
+            took = JobTimer.format(self._timer.stop())
+            message = f"{message} Took {took}."
+            self._title = ""
         self.label.setText(message)
+        if self.bar.maximum() > 0:
+            self._set_text_dark(self.bar.value() * 2 >= self.bar.maximum())
         self._set_buttons_enabled(False)

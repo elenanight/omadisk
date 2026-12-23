@@ -342,6 +342,31 @@ class WizardDialog(QDialog):
 
             return run
 
+        drive = next((d for d in self.drives if d.name == drive_name), None)
+        mounts = [
+            {"device": f"/dev/{part.name}", "mountpoint": mountpoint}
+            for part in (drive.partitions if drive else [])
+            for mountpoint in (part.mountpoints or [])
+        ]
+        if mounts:
+            plan_steps.append(
+                {
+                    "name": "Unmount existing partitions",
+                    "action": "unmount_drive",
+                    "drive": drive_name,
+                    "mounts": mounts,
+                }
+            )
+            detail = ", ".join(
+                f"{m['device']} from {m['mountpoint']}" for m in mounts
+            )
+            steps.append(
+                ChainStep(
+                    "Unmount existing partitions",
+                    f"unmount {detail} so sfdisk can change the table",
+                    step_runner("Unmount existing partitions"),
+                )
+            )
         if not layout.table_type:
             plan_steps.append(
                 {
@@ -397,6 +422,21 @@ class WizardDialog(QDialog):
                     "mount; own it"
                 )
             steps.append(ChainStep("Set up mount", detail, step_runner("Set up mount")))
+        if mounts:
+            plan_steps.append(
+                {
+                    "name": "Mount existing partitions back",
+                    "action": "remount_drive",
+                    "drive": drive_name,
+                }
+            )
+            steps.append(
+                ChainStep(
+                    "Mount existing partitions back",
+                    "put the partitions that were mounted back where they were",
+                    step_runner("Mount existing partitions back"),
+                )
+            )
         return Chain(recipe, steps)
 
     def _virtual_chain(self, size_mib: int, label: str, fstype: str) -> Chain:

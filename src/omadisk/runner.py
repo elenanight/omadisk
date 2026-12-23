@@ -77,9 +77,10 @@ class ActionRunner:
             return
         result = LabelManager().rename(part, new_label)
         self.operations.setVisible(True)
+        self.operations.finish_bar(
+            "Done" if result.ok else "Failed", 100 if result.ok else 0
+        )
         self.operations.show_result(result.message)
-        self.operations.bar.setValue(100 if result.ok else 0)
-        self.operations.bar.setFormat("Done" if result.ok else "Failed")
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(result.message)
 
@@ -129,9 +130,7 @@ class ActionRunner:
             result = MountManager().run(self.remount_part, "mount")
             message = f"{message} {result.message}"
             self.remount_part = None
-        self.operations.bar.setRange(0, 100)
-        self.operations.bar.setValue(100)
-        self.operations.bar.setFormat("Done")
+        self.operations.finish_bar("Done")
         self.operations.show_result(message)
         QTimer.singleShot(4000, self._idle_if_no_job)
         if self.resize_worker is not None:
@@ -338,9 +337,7 @@ class ActionRunner:
         worker.start()
 
     def _job_done(self, message: str) -> None:
-        self.operations.bar.setRange(0, 100)
-        self.operations.bar.setValue(100)
-        self.operations.bar.setFormat("Done")
+        self.operations.finish_bar("Done")
         self.operations.show_result(message)
         self.show_status(message)
         if self.job_worker is not None:
@@ -370,15 +367,14 @@ class ActionRunner:
         self.chain_runner.start()
 
     def _chain_done(self, message: str) -> None:
+        self.operations.finish_bar("Done")
         self.operations.show_result(message)
-        self.operations.bar.setValue(100)
-        self.operations.bar.setFormat("Done")
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
 
     def _chain_failed(self, message: str) -> None:
-        self.operations.show_result(message)
         self.operations.bar.setFormat("Stopped")
+        self.operations.show_result(message)
         QTimer.singleShot(8000, self._idle_if_no_job)
         self.refresh(message)
 
