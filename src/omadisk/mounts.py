@@ -223,6 +223,26 @@ class MountManager:
     """Runs mount/unmount through udisks2 and translates its answers."""
 
     def run(self, part: Partition, action: str) -> MountResult:
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active():
+            mountpoint = MountGuard().fstab_mountpoint(part) or part.mountpoint
+            if action == "mount" and mountpoint:
+                result = PrivilegedOps.mount(f"/dev/{part.name}", mountpoint)
+            elif action == "unmount" and mountpoint:
+                result = PrivilegedOps.unmount(mountpoint)
+            else:
+                result = None
+            if result is not None:
+                import json as _json
+
+                message = ""
+                for line in result.stdout.splitlines():
+                    try:
+                        message = _json.loads(line)["message"]
+                    except (ValueError, KeyError):
+                        continue
+                return MountResult(result.returncode == 0, message or "Done.")
         fstab_mount = MountGuard().fstab_mountpoint(part)
         if fstab_mount is not None:
             command = "mount" if action == "mount" else "umount"

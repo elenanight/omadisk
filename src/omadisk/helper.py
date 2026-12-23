@@ -488,6 +488,26 @@ class PrivilegedHelper:
         return True, f"Partition moved on /dev/{drive}. {restored}".strip()
 
     @classmethod
+    def _do_resize_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive, number = step["drive"], step["number"]
+        size_sectors = step["size_bytes"] // 512
+        result = subprocess.run(
+            ["sfdisk", "--force", f"/dev/{drive}", "-N", str(number)],
+            input=f",{size_sectors}\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            return (
+                False,
+                f"Partition resize failed: {detail[-1] if detail else 'sfdisk refused.'}",
+            )
+        return True, f"Partition {number} on /dev/{drive} resized."
+
+    @classmethod
     def _do_mount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
         if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
             return False, "Refusing to mount over a system mountpoint."

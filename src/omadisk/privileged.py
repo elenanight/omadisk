@@ -52,6 +52,20 @@ class PrivilegedOps:
             ]
         )
 
+    @classmethod
+    def resize_partition(cls, drive: str, number: int, size_bytes: int):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Resize partition",
+                    "action": "resize_partition",
+                    "drive": drive,
+                    "number": number,
+                    "size_bytes": size_bytes,
+                }
+            ]
+        )
+
     @staticmethod
     def session_active() -> bool:
         return HelperSession.active() is not None
