@@ -300,7 +300,15 @@ class WizardDialog(QDialog):
         drive_name = checked.property("drive") if checked else None
         if not drive_name:
             return None
-        mountpoint = self.mountpoint.text().strip()
+        mountpoint = self.mountpoint.text().strip().rstrip("/") or "/"
+        self.plot_reason = None
+        if mountpoint:
+            from omadisk.mounts import MountGuard
+
+            refusal = MountGuard().mount_name_refusal(mountpoint, self.drives)
+            if refusal is not None:
+                self.plot_reason = refusal
+                return None
         layout = DiskLayout(drive_name)
         if layout.table_type == "dos" and layout.size_bytes > 2 * 1024**4:
             return None  # MBR cannot address past 2 TiB
@@ -502,7 +510,8 @@ class WizardDialog(QDialog):
             return
         if self.chain is None:
             self.plot.addItem(
-                "No free space that size on the chosen drive — "
+                getattr(self, "plot_reason", None)
+                or "No free space that size on the chosen drive — "
                 "shrink something or pick another drive."
             )
             return

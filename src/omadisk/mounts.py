@@ -151,6 +151,32 @@ class MountGuard:
             return "There is no filesystem here to mount."
         return None
 
+    def mount_name_refusal(
+        self, new: str, drives: list | None = None, except_uuid: str | None = None
+    ) -> str | None:
+        """Is this mount point name free — fstab and live mounts both."""
+        if not new.startswith("/"):
+            return "A mount point is a full path, like /mnt/games."
+        if any(char.isspace() for char in new):
+            return "Mount points with spaces are not supported yet."
+        if new in self.SYSTEM_MOUNTPOINTS or new in ("/home", "/usr", "/var", "/etc"):
+            return f"{new} is part of the running system. Pick another name."
+        for uuid, mountpoint in self.fstab.items():
+            if mountpoint == new and uuid != except_uuid:
+                return f"{new} is already used in fstab by another drive."
+        for drive in drives or []:
+            for part in drive.partitions:
+                for mountpoint in part.mountpoints or []:
+                    if mountpoint == new and part.uuid != except_uuid:
+                        return (
+                            f"{new} is already used — "
+                            f"{part.label or part.name} is mounted there."
+                        )
+                for child in part.children:
+                    if new in (child.mountpoints or []) and child.uuid != except_uuid:
+                        return f"{new} is already used by {child.label or child.name}."
+        return None
+
     def mountpoint_refusal(self, part: Partition, new: str) -> str | None:
         if part.fstype in (None, "swap", "crypto_LUKS"):
             return "There is no filesystem here to name a mount point for."
@@ -163,9 +189,7 @@ class MountGuard:
         current = self.fstab_mountpoint(part) or part.mountpoint
         if new == current:
             return f"It already mounts at {new}."
-        if new in self.fstab.values():
-            return f"{new} is already named in fstab for another drive."
-        return None
+        return self.mount_name_refusal(new, except_uuid=part.uuid)
 
     def lock_refusal(self, part: Partition) -> str | None:
         if part.fstype != "crypto_LUKS":

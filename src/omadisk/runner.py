@@ -409,6 +409,12 @@ class ActionRunner:
             return
         new = entry.text().strip().rstrip("/") or "/"
         refusal = guard.mountpoint_refusal(part, new)
+        if refusal is None:
+            from omadisk.drives import DriveReader
+
+            refusal = guard.mount_name_refusal(
+                new, DriveReader().read(), except_uuid=part.uuid
+            )
         if refusal is not None:
             self.show_status(refusal)
             return

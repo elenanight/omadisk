@@ -275,6 +275,12 @@ class PrivilegedHelper:
                 with fstab.open("a") as handle:
                     handle.write(line + "\n")
         device = state.get("device", "")
+        occupied = subprocess.run(
+            ["findmnt", "-rn", "-o", "SOURCE", "--target", mountpoint],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()
+        if occupied and occupied != device:
+            return False, f"{mountpoint} is already used by {occupied}."
         cls._command(["udevadm", "settle", "--timeout=10"])
         current = subprocess.run(
             ["findmnt", "-rn", "-o", "TARGET", "--source", device],

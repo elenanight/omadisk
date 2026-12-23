@@ -290,3 +290,26 @@ class TestDeleteGuard:
             number=2,
         )
         assert DeleteGuard().delete_refusal(part) is None
+
+
+class TestMountNameCheck:
+    def _guard(self, tmp_path):
+        fstab = tmp_path / "fstab"
+        fstab.write_text("UUID=abc /mnt/games ext4 defaults 0 2\n")
+        return MountGuard(str(fstab))
+
+    def test_fstab_name_taken(self, tmp_path):
+        assert "already used in fstab" in self._guard(tmp_path).mount_name_refusal("/mnt/games")
+
+    def test_own_name_allowed(self, tmp_path):
+        assert self._guard(tmp_path).mount_name_refusal("/mnt/games", except_uuid="abc") is None
+
+    def test_live_mount_taken(self, tmp_path):
+        from omadisk.drives import Drive, Partition
+        part = Partition(name="sdb1", size="1G", fstype="ext4", mountpoint="/mnt/dev", label="Dev", uuid="xyz", mountpoints=["/mnt/dev"])
+        drive = Drive(name="sdb", model=None, size="2G", transport="usb", serial=None, partitions=[part])
+        refusal = self._guard(tmp_path).mount_name_refusal("/mnt/dev", [drive])
+        assert "Dev is mounted there" in refusal
+
+    def test_free_name_passes(self, tmp_path):
+        assert self._guard(tmp_path).mount_name_refusal("/mnt/games3") is None
