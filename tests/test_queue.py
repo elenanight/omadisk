@@ -28,3 +28,15 @@ def test_jobs_stack_in_order():
     runner._job_finished()
     assert runner._busy is False
     assert strip.queue_label.text() == ""
+
+
+def test_polkit_policy_keeps_authorization():
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+
+    root = ET.parse(
+        Path(__file__).parent.parent / "packaging/org.omadisk.policy"
+    ).getroot()
+    action = root.find("action")
+    assert action.get("id") == "org.omadisk.run-queue"
+    assert action.find("defaults/allow_active").text == "auth_admin_keep"

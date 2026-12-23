@@ -96,7 +96,9 @@ class PrivilegedHelper:
             device, mountpoint = mount["device"], mount["mountpoint"]
             current = subprocess.run(
                 ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-                capture_output=True, text=True, check=False,
+                capture_output=True,
+                text=True,
+                check=False,
             ).stdout.splitlines()
             if mountpoint in current:
                 continue
@@ -277,15 +279,23 @@ class PrivilegedHelper:
         device = state.get("device", "")
         occupied = subprocess.run(
             ["findmnt", "-rn", "-o", "SOURCE", "--target", mountpoint],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.strip()
         if occupied and occupied != device:
             return False, f"{mountpoint} is already used by {occupied}."
         cls._command(["udevadm", "settle", "--timeout=10"])
-        current = subprocess.run(
-            ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-            capture_output=True, text=True, check=False,
-        ).stdout.splitlines() if device else []
+        current = (
+            subprocess.run(
+                ["findmnt", "-rn", "-o", "TARGET", "--source", device],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.splitlines()
+            if device
+            else []
+        )
         for elsewhere in current:
             if elsewhere != mountpoint:
                 cls._command(["umount", elsewhere])
@@ -336,7 +346,9 @@ class PrivilegedHelper:
             return False, f"{new} is a system mount. Refusing."
         occupied = subprocess.run(
             ["findmnt", "-rn", "-o", "SOURCE", "--target", new],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.strip()
         if occupied and occupied != device:
             return False, f"{new} already has {occupied} mounted on it."
@@ -344,11 +356,15 @@ class PrivilegedHelper:
         original = fstab.read_text()
         Path("/etc/fstab.omadisk-backup").write_text(original)
         fstab.write_text(
-            cls.rewrite_fstab(original, step.get("uuid", ""), device, new, step["fstype"])
+            cls.rewrite_fstab(
+                original, step.get("uuid", ""), device, new, step["fstype"]
+            )
         )
         current = subprocess.run(
             ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.splitlines()
         for mountpoint in current:
             ok, output = cls._command(["umount", mountpoint])
@@ -378,13 +394,16 @@ class PrivilegedHelper:
     def _drive_mounts(cls, drive: str) -> list[dict]:
         result = subprocess.run(
             ["lsblk", "--json", "-o", "NAME,MOUNTPOINTS", f"/dev/{drive}"],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         mounts = []
         try:
             devices = json.loads(result.stdout)["blockdevices"]
-        except (json.JSONDecodeError, KeyError):
+        except json.JSONDecodeError, KeyError:
             return mounts
+
         def walk(node):
             for mountpoint in node.get("mountpoints") or []:
                 if mountpoint:
@@ -393,6 +412,7 @@ class PrivilegedHelper:
                     )
             for child in node.get("children", []):
                 walk(child)
+
         for device in devices:
             walk(device)
         return mounts
@@ -407,9 +427,19 @@ class PrivilegedHelper:
         if not ok:
             return False, message
         result = subprocess.run(
-            ["sfdisk", "--force", "--move-data", "--move-use-fsync",
-             f"/dev/{drive}", "-N", str(number)],
-            input=f"{new_start},\n", capture_output=True, text=True, check=False,
+            [
+                "sfdisk",
+                "--force",
+                "--move-data",
+                "--move-use-fsync",
+                f"/dev/{drive}",
+                "-N",
+                str(number),
+            ],
+            input=f"{new_start},\n",
+            capture_output=True,
+            text=True,
+            check=False,
         )
         cls._command(["udevadm", "settle", "--timeout=10"])
         _restored_ok, restored = cls._restore_mounts(state)
@@ -473,15 +503,21 @@ def run_privileged(plan: dict, on_step=None) -> subprocess.CompletedProcess:
         "    traceback.print_exc()\n"
         "    raise SystemExit(1)\n"
     )
-    process = subprocess.Popen(
-        [
+    installed = Path("/usr/lib/omadisk/omadisk-helper")
+    command = (
+        ["pkexec", str(installed)]
+        if installed.exists()
+        else [
             "pkexec",
             "env",
             f"PYTHONPATH={package_parent}",
             sys.executable,
             "-c",
             code,
-        ],
+        ]
+    )
+    process = subprocess.Popen(
+        command,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
