@@ -116,6 +116,7 @@ class MainWindow(QMainWindow):
 
         self.topbar = TopBar(self)
         self.addToolBar(self.topbar)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
         self.topbar.refresh_requested.connect(self.refresh)
         self.topbar.actions_requested.connect(self._show_actions)
         self.topbar.benchmark_requested.connect(self._benchmark_selected)

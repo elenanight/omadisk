@@ -53,10 +53,18 @@ class ActionButtons(QWidget):
         )
 
     def show_entries(self, entries: list, on_pick=None) -> None:
+        for row in range(self.layout.rowCount()):
+            self.layout.setRowMinimumHeight(row, 0)
+            self.layout.setRowStretch(row, 0)
         while self.layout.count():
             item = self.layout.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            widget = item.widget()
+            if widget is not None:
+                # Detach now, not deleteLater: stale buttons still in the
+                # layout squish the new grid when the panel sizes itself.
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
         glyphs = {
             "Mount": "\U000f024b",
             "Unmount": "\U000f024b",
@@ -112,7 +120,7 @@ class ActionButtons(QWidget):
                 if label in ("Format", "Delete", "Detach and delete file")
                 else "actionButton"
             )
-            button.setMinimumHeight(84 if refusal else 46)
+            button.setFixedHeight(84 if refusal else 46)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             if label == "Benchmark":
                 button.setToolTip("Read-only speed test. Nothing is written.")
@@ -123,6 +131,7 @@ class ActionButtons(QWidget):
                 button.clicked.connect(
                     lambda checked=False, h=handler: self._pick(h, on_pick)
                 )
+            self.layout.setRowMinimumHeight(row, 84 if refusal else 46)
             self.layout.addWidget(button, row, column)
             if self._buttons:
                 QWidget.setTabOrder(self._buttons[-1], button)

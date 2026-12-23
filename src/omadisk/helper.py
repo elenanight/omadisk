@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import ClassVar
@@ -320,8 +321,12 @@ class PrivilegedHelper:
         )
 
 
-def run_privileged(plan: dict) -> subprocess.CompletedProcess:
-    """Invoke the helper under pkexec, once, with the package findable."""
+def run_privileged(plan: dict, on_step=None) -> subprocess.CompletedProcess:
+    """Invoke the helper under pkexec, once, with the package findable.
+
+    Step reports stream line by line: on_step(report) fires as each
+    step finishes, not after the whole plan.
+    """
     package_parent = str(Path(__file__).resolve().parent.parent)
     code = (
         "import traceback;\n"
@@ -334,7 +339,7 @@ def run_privileged(plan: dict) -> subprocess.CompletedProcess:
         "    traceback.print_exc()\n"
         "    raise SystemExit(1)\n"
     )
-    return subprocess.run(
+    process = subprocess.Popen(
         [
             "pkexec",
             "env",
@@ -343,8 +348,70 @@ def run_privileged(plan: dict) -> subprocess.CompletedProcess:
             "-c",
             code,
         ],
-        input=json.dumps(plan),
-        capture_output=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        check=False,
     )
+    stderr_lines: list[str] = []
+
+    def drain_stderr() -> None:
+        assert process.stderr is not None
+        stderr_lines.extend(process.stderr)
+
+    reader = threading.Thread(target=drain_stderr, daemon=True)
+    reader.start()
+    assert process.stdin is not None and process.stdout is not None
+    process.stdin.write(json.dumps(plan))
+    process.stdin.close()
+    stdout_lines: list[str] = []
+    for line in process.stdout:
+        stdout_lines.append(line)
+        if on_step is not None:
+            try:
+                on_step(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    returncode = process.wait()
+    reader.join(timeout=5)
+    return subprocess.CompletedProcess(
+        process.args,
+        returncode,
+        stdout="".join(stdout_lines),
+        stderr="".join(stderr_lines),
+    )
+
+
+class PlanStream:
+    """Runs one plotted plan; each step waits for its own live report."""
+
+    def __init__(self, plan_steps: list[dict]) -> None:
+        self.plan_steps = plan_steps
+        self.results: dict[str, tuple[bool, str]] = {}
+        self._events = {step["name"]: threading.Event() for step in plan_steps}
+        self._started = False
+        self._lock = threading.Lock()
+
+    def _on_step(self, report: dict) -> None:
+        name = report.get("step")
+        if name in self._events:
+            self.results[name] = (report["ok"], report["message"])
+            self._events[name].set()
+
+    def _run(self) -> None:
+        result = run_privileged({"steps": self.plan_steps}, on_step=self._on_step)
+        missing = [n for n, e in self._events.items() if not e.is_set()]
+        if missing:
+            lines = (result.stderr or "Authorization cancelled.").strip().splitlines()
+            message = lines[-1] if lines else "Authorization cancelled."
+            for name in missing:
+                self.results[name] = (False, message)
+                self._events[name].set()
+
+    def wait_step(self, name: str) -> tuple[bool, str]:
+        with self._lock:
+            if not self._started:
+                self._started = True
+                threading.Thread(target=self._run, daemon=True).start()
+        self._events[name].wait()
+        return self.results.get(name, (False, f"{name} did not report."))
