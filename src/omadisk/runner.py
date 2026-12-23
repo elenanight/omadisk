@@ -150,10 +150,9 @@ class ActionRunner:
                     "Resize",
                 ):
                     return
-                result = MountManager().run(part, "unmount")
-                if not result.ok:
-                    self.show_status(result.message)
-                    return
+                # Unmount at job start, not queue time: a queued resize
+                # must not sit unmounted, and must not remount early.
+                self._unmount_before_resize = part
                 self.remount_part = part
                 refusal = None
         if refusal is not None:
@@ -164,6 +163,13 @@ class ActionRunner:
             self.remount_part = part
 
         def start_resize():
+            if getattr(self, "_unmount_before_resize", None) is part:
+                self._unmount_before_resize = None
+                result = MountManager().run(part, "unmount")
+                if not result.ok:
+                    self.show_status(result.message)
+                    self._job_finished()
+                    return
             self.resize_worker = ResizeWorker(
                 part,
                 new_size,
