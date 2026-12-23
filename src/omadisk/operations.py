@@ -90,6 +90,9 @@ class OperationsStrip(QWidget):
         buttons.addWidget(self.cancel_button)
 
         layout.addLayout(buttons)
+        self.queue_rows = QVBoxLayout()
+        self.queue_rows.setSpacing(2)
+        layout.addLayout(self.queue_rows)
         layout.addWidget(self.bar)
         self._title = ""
         self._progress_text = ""
@@ -107,9 +110,16 @@ class OperationsStrip(QWidget):
         self.cancel_button.setEnabled(enabled)
 
     def set_queue(self, titles: list[str], running: bool = False) -> None:
-        self.queue_label.setText(
-            f"Queued: {len(titles)} — {', '.join(titles)}" if titles else ""
-        )
+        self.queue_label.setText(f"Queue — {len(titles)} waiting" if titles else "")
+        while self.queue_rows.count():
+            item = self.queue_rows.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for index, title in enumerate(titles, start=1):
+            row = QLabel(f"{index}. {title}")
+            row.setProperty("queueRow", True)
+            self.queue_rows.addWidget(row)
+        self.setMaximumHeight(96 + 22 * len(titles))
         self.start_button.setEnabled(bool(titles) and not running)
         if titles:
             self.setVisible(True)

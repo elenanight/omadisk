@@ -27,7 +27,37 @@ class PrivilegedHelper:
 
     @classmethod
     def run(cls) -> int:
+        if "--session" in sys.argv:
+            return cls.run_session()
         plan = json.load(sys.stdin)
+        return cls.run_plan(plan)
+
+    @classmethod
+    def run_session(cls) -> int:
+        """One authorization, many plans: read plan lines until EOF.
+
+        Each plan reports its steps, then a {"done": ok} marker.
+        The session ends when stdin closes or after 15 idle minutes.
+        """
+        import select
+
+        while True:
+            ready, _, _ = select.select([sys.stdin], [], [], 900)
+            if not ready:
+                return 0
+            line = sys.stdin.readline()
+            if not line:
+                return 0
+            try:
+                plan = json.loads(line)
+            except json.JSONDecodeError:
+                print(json.dumps({"done": False}), flush=True)
+                continue
+            ok = cls.run_plan(plan) == 0
+            print(json.dumps({"done": ok}), flush=True)
+
+    @classmethod
+    def run_plan(cls, plan: dict) -> int:
         state: dict[str, str] = {}
         for step in plan["steps"]:
             action = step["action"]
@@ -485,12 +515,104 @@ class PrivilegedHelper:
         )
 
 
+class HelperSession:
+    """One pkexec authorization feeding many queued plans.
+
+    Start once at queue start; each plan streams step reports and
+    ends at its done marker. Close ends the privileged process —
+    nothing passwordless is left open for other programs.
+    """
+
+    _active: HelperSession | None = None
+
+    def __init__(self) -> None:
+        package_parent = str(Path(__file__).resolve().parent.parent)
+        code = (
+            "import sys; sys.argv.append('--session')\n"
+            "from omadisk.helper import PrivilegedHelper\n"
+            "raise SystemExit(PrivilegedHelper.run())\n"
+        )
+        installed = Path("/usr/lib/omadisk/omadisk-helper")
+        command = (
+            ["pkexec", str(installed), "--session"]
+            if installed.exists()
+            else [
+                "pkexec",
+                "env",
+                f"PYTHONPATH={package_parent}",
+                sys.executable,
+                "-c",
+                code,
+            ]
+        )
+        self.process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self._stderr: list[str] = []
+        threading.Thread(target=self._drain, daemon=True).start()
+        HelperSession._active = self
+
+    def _drain(self) -> None:
+        assert self.process.stderr is not None
+        self._stderr.extend(self.process.stderr)
+
+    @classmethod
+    def active(cls) -> HelperSession | None:
+        session = cls._active
+        if session is not None and session.process.poll() is not None:
+            cls._active = None
+            return None
+        return session
+
+    def run_plan(self, plan: dict, on_step=None) -> subprocess.CompletedProcess:
+        assert self.process.stdin is not None and self.process.stdout is not None
+        self.process.stdin.write(json.dumps(plan) + "\n")
+        self.process.stdin.flush()
+        lines: list[str] = []
+        ok = False
+        for line in self.process.stdout:
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if "done" in report:
+                ok = bool(report["done"])
+                break
+            lines.append(line)
+            if on_step is not None:
+                on_step(report)
+        return subprocess.CompletedProcess(
+            self.process.args,
+            0 if ok else 1,
+            stdout="".join(lines),
+            stderr="".join(self._stderr),
+        )
+
+    def close(self) -> None:
+        if HelperSession._active is self:
+            HelperSession._active = None
+        try:
+            if self.process.stdin:
+                self.process.stdin.close()
+            self.process.wait(timeout=10)
+        except OSError, subprocess.TimeoutExpired:
+            self.process.kill()
+
+
 def run_privileged(plan: dict, on_step=None) -> subprocess.CompletedProcess:
     """Invoke the helper under pkexec, once, with the package findable.
 
     Step reports stream line by line: on_step(report) fires as each
-    step finishes, not after the whole plan.
+    step finishes, not after the whole plan. Inside a queue run, the
+    active HelperSession carries the plan — no new authorization.
     """
+    session = HelperSession.active()
+    if session is not None:
+        return session.run_plan(plan, on_step=on_step)
     package_parent = str(Path(__file__).resolve().parent.parent)
     code = (
         "import traceback;\n"

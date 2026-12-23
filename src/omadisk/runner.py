@@ -74,6 +74,10 @@ class ActionRunner:
     def start_queue(self) -> None:
         if self._busy or not self._queue:
             return
+        # One authorization for the whole queue run.
+        from omadisk.helper import HelperSession
+
+        self._session = HelperSession()
         self._busy = True
         title, starter = self._queue.pop(0)
         self.operations.set_queue([t for t, _ in self._queue], running=True)
@@ -89,6 +93,10 @@ class ActionRunner:
             return
         self._busy = False
         self.operations.set_queue([])
+        session = getattr(self, "_session", None)
+        if session is not None:
+            session.close()
+            self._session = None
         QTimer.singleShot(4000, self._idle_if_no_job)
 
     def rename(self, part: Partition) -> None:
@@ -403,6 +411,10 @@ class ActionRunner:
         self._queue: list[tuple[str, object]] = []
         self._busy = False
         self.operations.set_queue([])
+        session = getattr(self, "_session", None)
+        if session is not None:
+            session.close()
+            self._session = None
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
 
