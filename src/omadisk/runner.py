@@ -142,6 +142,9 @@ class ActionRunner:
         if refusal is not None:
             self.show_status(refusal)
             return
+        # A manually-unmounted fstab drive mounts back after resize too.
+        if self.remount_part is None and MountGuard().fstab_mountpoint(part):
+            self.remount_part = part
 
         def start_resize():
             self.resize_worker = ResizeWorker(
