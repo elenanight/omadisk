@@ -13,3 +13,4 @@ wheels/
 .pytest_cache/
 results.html
 results-theme.css
+.vscode/
