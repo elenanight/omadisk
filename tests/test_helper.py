@@ -39,3 +39,24 @@ class TestUnmountDrive:
         )
         assert not ok
         assert "system mount" in message
+
+
+class TestPlanStream:
+    def test_each_step_waits_for_its_own_report(self, monkeypatch):
+        import time
+
+        from omadisk import helper
+
+        def fake_run(plan, on_step=None):
+            for step in plan["steps"]:
+                time.sleep(0.05)
+                on_step({"step": step["name"], "ok": True, "message": step["name"]})
+            return helper.subprocess.CompletedProcess([], 0, stdout="", stderr="")
+
+        monkeypatch.setattr(helper, "run_privileged", fake_run)
+        stream = helper.PlanStream([{"name": "One"}, {"name": "Two"}])
+        started = time.monotonic()
+        assert stream.wait_step("One") == (True, "One")
+        first = time.monotonic() - started
+        assert stream.wait_step("Two") == (True, "Two")
+        assert first < 0.09  # step one returned before step two finished
