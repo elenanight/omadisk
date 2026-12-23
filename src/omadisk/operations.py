@@ -85,6 +85,8 @@ class OperationsStrip(QWidget):
         layout.addLayout(buttons)
         layout.addWidget(self.bar)
         self._title = ""
+        self._progress_text = ""
+        self._percent: int | None = None
         self._timer = JobTimer()
         self._ticker = QTimer(self)
         self._ticker.setInterval(1000)
@@ -109,6 +111,8 @@ class OperationsStrip(QWidget):
 
     def show_job(self, title: str) -> None:
         self._title = title
+        self._progress_text = "Working…"
+        self._percent = None
         self._timer.start()
         self._ticker.start()
         self._tick()
@@ -120,9 +124,21 @@ class OperationsStrip(QWidget):
         self.setVisible(True)
 
     def set_progress(self, percent: int, text: str) -> None:
+        self._percent = percent
+        self._progress_text = text
+        self.bar.setRange(0, 100)
         self.bar.setValue(percent)
-        self.bar.setFormat(text)
+        self._render_bar()
         self._set_text_dark(percent >= 50)
+
+    def _render_bar(self) -> None:
+        elapsed = JobTimer.format(self._timer.elapsed)
+        if self._percent is None:
+            self.bar.setFormat(f"{self._progress_text} · {elapsed}")
+        else:
+            self.bar.setFormat(
+                f"{self._progress_text} · {self._percent}% · {elapsed}"
+            )
 
     def _set_text_dark(self, dark: bool) -> None:
         if self.bar.property("textDark") == dark:
@@ -135,6 +151,7 @@ class OperationsStrip(QWidget):
         if self._title:
             elapsed = JobTimer.format(self._timer.elapsed)
             self.label.setText(f"{self._title} · {elapsed} elapsed")
+            self._render_bar()
 
     def set_paused(self, paused: bool) -> None:
         if paused:
