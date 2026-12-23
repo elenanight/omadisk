@@ -52,6 +52,7 @@ class ActionsOverlay(QWidget):
             item = self.chips_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
         for chip_text in chips or []:
@@ -59,6 +60,9 @@ class ActionsOverlay(QWidget):
             chip.setObjectName("managedChip")
             self.chips_layout.addWidget(chip)
         self.chips.setVisible(bool(chips))
+        self.buttons.layout.invalidate()
+        self.layout.invalidate()
+        self.layout.activate()
         self.panel.adjustSize()
         panel_size = self.panel.size()
         self.panel.move(

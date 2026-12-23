@@ -55,8 +55,13 @@ class ActionButtons(QWidget):
     def show_entries(self, entries: list, on_pick=None) -> None:
         while self.layout.count():
             item = self.layout.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            widget = item.widget()
+            if widget is not None:
+                # Detach now, not deleteLater: stale buttons still in the
+                # layout squish the new grid when the panel sizes itself.
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
         glyphs = {
             "Mount": "\U000f024b",
             "Unmount": "\U000f024b",
