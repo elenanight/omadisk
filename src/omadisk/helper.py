@@ -413,12 +413,18 @@ class PrivilegedHelper:
         )
         cls._command(["udevadm", "settle", "--timeout=10"])
         _restored_ok, restored = cls._restore_mounts(state)
-        if result.returncode != 0:
+        if result.returncode != 0 or "has not been moved" in (
+            result.stderr + result.stdout
+        ):
             detail = (result.stderr or result.stdout).strip().splitlines()
-            return False, (
-                f"Move failed: {detail[-1] if detail else 'sfdisk refused.'} "
-                f"{restored}"
-            ).strip()
+            reason = detail[-1] if detail else "sfdisk refused."
+            if "has not been moved" in reason:
+                reason = (
+                    "the partition start did not change — there may be "
+                    "no free space in that direction, or the shift was "
+                    "smaller than the alignment"
+                )
+            return False, f"Move failed: {reason}. {restored}".strip()
         return True, f"Partition moved on /dev/{drive}. {restored}".strip()
 
     @classmethod
