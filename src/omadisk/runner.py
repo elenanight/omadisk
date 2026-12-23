@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from omadisk.benchmark import BenchmarkWorker
 from omadisk.chains import ChainRunner
 from omadisk.dialog_buttons import DialogButtons
+from omadisk.dialog_text import DialogText
 from omadisk.drives import Drive, Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import (
@@ -37,12 +38,6 @@ from omadisk.move_format import (
 from omadisk.resize import ResizeWorker
 from omadisk.resize_dialog import ResizeDialog
 from omadisk.wizard import WizardDialog
-
-
-def _wrapped(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
-    return label
 
 
 class ActionRunner:
@@ -476,7 +471,7 @@ class ActionRunner:
         dialog.setMinimumWidth(420)
         layout = QVBoxLayout(dialog)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"{part.label or part.name} mounts at {current or '—'}.\n"
                 "Name the new mount point. fstab updates to match, "
                 "with a backup, and the drive remounts there."
@@ -548,7 +543,7 @@ class ActionRunner:
         dialog.setWindowTitle("Release from fstab")
         layout = QVBoxLayout(dialog)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"Remove the fstab entry for {mountpoint} and unmount it?\n"
                 "It will no longer mount at boot. "
                 "A backup is saved to /etc/fstab.omadisk-backup."

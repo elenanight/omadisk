@@ -11,14 +11,9 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.dialog_buttons import DialogButtons
+from omadisk.dialog_text import DialogText
 from omadisk.drives import Partition
 from omadisk.mounts import ResizeGuard
-
-
-def _wrapped(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
-    return label
 
 
 class ResizeDialog(QDialog):
@@ -36,7 +31,7 @@ class ResizeDialog(QDialog):
         self.setWindowTitle(f"Resize {name}")
         layout = QVBoxLayout(self)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"{name} (/dev/{part.name}), {part.fstype}, {self.current_gib:.1f} GiB"
             )
         )
