@@ -109,6 +109,8 @@ class MainWindow(QMainWindow):
         self.splitter.setSizes([width * 3 // 4, width // 4])
 
         self.actions_overlay = ActionsOverlay(self)
+        self.actions_overlay.on_close = self._overlay_closed
+        self._refresh_pending = False
         self.keybinds = KeybindsOverlay(self)
 
         self.refresh()
@@ -161,8 +163,17 @@ class MainWindow(QMainWindow):
         self._known_partitions = current
         self.refresh()
 
+    def _overlay_closed(self) -> None:
+        if self._refresh_pending:
+            self._refresh_pending = False
+            self.refresh()
+
     def refresh(self, message: str | None = None) -> None:
+        if self.actions_overlay.isVisible():
+            self._refresh_pending = True
+            return
         selected = self._selected_name()
+        scroll = self.tree.verticalScrollBar().value()
         self.details.clear()
         self.tree.clear()
         drives = DriveReader().read()
@@ -187,7 +198,6 @@ class MainWindow(QMainWindow):
             self.tree.addTopLevelItem(top)
             top.setExpanded(True)
         self.tree.expandAll()
-        self.tree.resizeColumnToContents(0)
 
         def count(parts: list[Partition]) -> int:
             return sum(1 + count(part.children) for part in parts)
@@ -201,6 +211,7 @@ class MainWindow(QMainWindow):
 
         if selected:
             self._reselect(selected)
+        self.tree.verticalScrollBar().setValue(scroll)
 
     def _add_partition(self, parent: QTreeWidgetItem, part: Partition) -> None:
         free = part.free or "—"
@@ -326,9 +337,9 @@ class MainWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def _on_right_click(self, position) -> None:
-        # Signal position is in tree coordinates (header included);
-        # itemAt wants viewport coordinates. Unmapped, it lands a row low.
-        item = self.tree.itemAt(self.tree.viewport().mapFrom(self.tree, position))
+        # Signal position is already in viewport coordinates;
+        # mapping it again lands a row high (the selection hiccup).
+        item = self.tree.itemAt(position)
         if item is None:
             return
         self.tree.setCurrentItem(item)
@@ -459,6 +470,20 @@ class MainWindow(QMainWindow):
             self.runner.benchmark(self.selected_part)
 
     def _show_actions(self) -> None:
+        # Re-read the selection fresh: mount state may have changed
+        # since it was clicked, and the verb must tell the truth.
+        current = self.tree.currentItem()
+        if current is not None:
+            data = current.data(0, Qt.ItemDataRole.UserRole)
+            if isinstance(data, Partition):
+                for drive in DriveReader().read():
+                    fresh = next(
+                        (p for p in drive.partitions if p.name == data.name), None
+                    )
+                    if fresh is not None:
+                        self.selected_part = fresh
+                        self._update_context(fresh)
+                        break
         part = self.selected_part
         if part is None:
             drive = self.selected_drive
@@ -510,7 +535,15 @@ class MainWindow(QMainWindow):
                 if part.fstype == "crypto_LUKS"
                 else None,
             ),
-            ("Move", lambda: self.runner.move(part), None),
+            (
+                "Move",
+                lambda: self.runner.move(part),
+                "Move the container instead — this volume lives inside "
+                "another partition."
+                if part.parent_name is None
+                or not part.name.startswith(part.parent_name)
+                else None,
+            ),
             (
                 "Format",
                 lambda: self.runner.format(part),

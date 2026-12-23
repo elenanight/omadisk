@@ -46,7 +46,7 @@ class ActionsOverlay(QWidget):
         self, area, title: str, entries: list, chips: list | None = None
     ) -> None:
         self.title.setText(title)
-        self.buttons.show_entries(entries, on_pick=lambda: self.setVisible(False))
+        self.buttons.show_entries(entries, on_pick=self._pick)
         self.setGeometry(area)
         while self.chips_layout.count():
             item = self.chips_layout.takeAt(0)
@@ -76,9 +76,16 @@ class ActionsOverlay(QWidget):
         self.raise_()
         self.buttons.focus_first()
 
+    on_close = None
+
+    def _pick(self) -> None:
+        self.setVisible(False)
+        if self.on_close is not None:
+            self.on_close()
+
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
-            self.setVisible(False)
+            self._pick()
             return
         super().keyPressEvent(event)
 
