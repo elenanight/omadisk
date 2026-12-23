@@ -56,3 +56,20 @@ class TestActionsVerb:
         window.actions_overlay._pick()
         assert not window._refresh_pending
         window.close()
+
+
+class TestSelectionStability:
+    def test_row_stable_across_actions_and_refresh(self, app, monkeypatch):
+        monkeypatch.setattr(DriveReader, "read", lambda self: [_drive(True)])
+        window = MainWindow()
+        window.show()
+        window.tree.setCurrentItem(window.tree.topLevelItem(0).child(0))
+        for _ in range(5):
+            window._show_actions()
+            window.refresh()  # watcher refresh landing mid-overlay
+            current = window.tree.currentItem()
+            assert current.data(0, 0x0100).name == "sdb2"
+            window.actions_overlay._pick()
+            current = window.tree.currentItem()
+            assert current.data(0, 0x0100).name == "sdb2"
+        window.close()

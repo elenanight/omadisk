@@ -535,7 +535,15 @@ class MainWindow(QMainWindow):
                 if part.fstype == "crypto_LUKS"
                 else None,
             ),
-            ("Move", lambda: self.runner.move(part), None),
+            (
+                "Move",
+                lambda: self.runner.move(part),
+                "Move the container instead — this volume lives inside "
+                "another partition."
+                if part.parent_name is None
+                or not part.name.startswith(part.parent_name)
+                else None,
+            ),
             (
                 "Format",
                 lambda: self.runner.format(part),
