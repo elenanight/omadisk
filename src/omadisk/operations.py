@@ -77,8 +77,10 @@ class OperationsStrip(QWidget):
         self.pause_button.clicked.connect(self.pause_clicked.emit)
         self.cancel_button.clicked.connect(self.cancel_clicked.emit)
 
+        self.queue_label = QLabel("")
         buttons = QHBoxLayout()
         buttons.addWidget(self.label, 1)
+        buttons.addWidget(self.queue_label)
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.cancel_button)
 
@@ -98,6 +100,11 @@ class OperationsStrip(QWidget):
     def _set_buttons_enabled(self, enabled: bool) -> None:
         self.pause_button.setEnabled(enabled)
         self.cancel_button.setEnabled(enabled)
+
+    def set_queue(self, titles: list[str]) -> None:
+        self.queue_label.setText(
+            f"Queued: {len(titles)} — {', '.join(titles)}" if titles else ""
+        )
 
     def show_idle(self) -> None:
         self._ticker.stop()
@@ -136,9 +143,7 @@ class OperationsStrip(QWidget):
         if self._percent is None:
             self.bar.setFormat(f"{self._progress_text} · {elapsed}")
         else:
-            self.bar.setFormat(
-                f"{self._progress_text} · {self._percent}% · {elapsed}"
-            )
+            self.bar.setFormat(f"{self._progress_text} · {self._percent}% · {elapsed}")
 
     def _set_text_dark(self, dark: bool) -> None:
         if self.bar.property("textDark") == dark:
