@@ -81,6 +81,7 @@ class ActionButtons(QWidget):
             "Detach": "\uf052",
             "Detach and delete file": "\uf1f8",
             "Release from fstab": "\uf0ce",
+            "Change mount point": "\uf040",
         }
         danger_started = False
         self._buttons: list[QPushButton] = []
