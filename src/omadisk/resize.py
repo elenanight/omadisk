@@ -77,9 +77,14 @@ class ResizeWorker(QThread):
             check=False,
         )
         if result.returncode != 0:
-            self.failed.emit(
-                "Resize failed: " + result.stderr.strip().removeprefix("Call failed: ")
-            )
+            detail = result.stderr.strip().removeprefix("Call failed: ")
+            if "e2fsck" in detail:
+                detail = (
+                    "the filesystem needs a check first (e2fsck). "
+                    "Unmount it and resize again — the check runs "
+                    "automatically before an offline resize."
+                )
+            self.failed.emit("Resize failed: " + detail)
             return
 
         if shrinking and not self._resize_partition(size_bytes):

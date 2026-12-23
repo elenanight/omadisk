@@ -120,7 +120,7 @@ class ActionRunner:
             self.show_status(refusal)
             return
         self.resize_worker = ResizeWorker(
-            part, new_size, self.parent, offline=self.remount_part is not None
+            part, new_size, self.parent, offline=self.remount_part is not None or not part.mountpoint
         )
         self.resize_worker.finished_ok.connect(self._resize_done)
         self.resize_worker.failed.connect(self._resize_done)
