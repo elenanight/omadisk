@@ -312,33 +312,16 @@ class WizardDialog(QDialog):
             return None
         plan_steps: list[dict] = []
         steps: list[ChainStep] = []
-        results: dict[str, tuple[bool, str]] = {}
-
-        def run_helper() -> None:
-            """One password prompt executes the whole plotted plan."""
-            if results:
-                return
-            from omadisk.helper import run_privileged
-
-            result = run_privileged({"steps": plan_steps})
-            for line in result.stdout.splitlines():
-                try:
-                    report = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                results[report["step"]] = (report["ok"], report["message"])
-            if not results:
-                lines = (
-                    (result.stderr or "Authorization cancelled.").strip().splitlines()
-                )
-                message = lines[-1] if lines else "Authorization cancelled."
-                for step in plan_steps:
-                    results[step["name"]] = (False, message)
+        stream = None
 
         def step_runner(name: str):
             def run() -> tuple[bool, str]:
-                run_helper()
-                return results.get(name, (False, f"{name} did not report."))
+                nonlocal stream
+                if stream is None:
+                    from omadisk.helper import PlanStream
+
+                    stream = PlanStream(plan_steps)
+                return stream.wait_step(name)
 
             return run
 
