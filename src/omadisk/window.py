@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_right_click)
         self.tree.installEventFilter(self)
+        self.tree.viewport().installEventFilter(self)
 
         self.details = DetailsPane()
         self.details_scroll = QScrollArea()
@@ -315,7 +316,7 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, watched, event) -> bool:
         if (
-            watched is self.tree
+            watched in (self.tree, self.tree.viewport())
             and event.type() == QEvent.Type.KeyPress
             and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Menu)
             and self.tree.currentItem() is not None
