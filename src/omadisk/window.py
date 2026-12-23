@@ -517,6 +517,15 @@ class MainWindow(QMainWindow):
             ),
             ("Delete", lambda: self.runner.delete(part), None),
         ]
+        if MountGuard().fstab_mountpoint(part) is not None or part.mountpoint:
+            entries.insert(
+                3,
+                (
+                    "Change mount point",
+                    lambda: self.runner.change_mountpoint(part),
+                    None,
+                ),
+            )
         if MountGuard().fstab_mountpoint(part) is not None:
             entries.append(
                 (

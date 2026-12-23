@@ -1,3 +1,4 @@
+import getpass
 import json
 
 from PySide6.QtCore import QTimer
@@ -376,6 +377,71 @@ class ActionRunner:
         self.operations.bar.setFormat("Stopped")
         self.operations.show_result(message)
         QTimer.singleShot(8000, self._idle_if_no_job)
+        self.refresh(message)
+
+    def change_mountpoint(self, part) -> None:
+        from omadisk.mounts import MountGuard
+
+        guard = MountGuard()
+        current = guard.fstab_mountpoint(part) or part.mountpoint or ""
+        dialog = QDialog(self.parent)
+        dialog.setWindowTitle("Change mount point")
+        dialog.setMinimumWidth(420)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(
+            QLabel(
+                f"{part.label or part.name} mounts at {current or '—'}.\n"
+                "Name the new mount point. fstab updates to match, "
+                "with a backup, and the drive remounts there."
+            )
+        )
+        entry = QLineEdit(current)
+        entry.selectAll()
+        layout.addWidget(entry)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
+        )
+        DialogButtons.theme(buttons, "Rename mount point")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        new = entry.text().strip().rstrip("/") or "/"
+        refusal = guard.mountpoint_refusal(part, new)
+        if refusal is not None:
+            self.show_status(refusal)
+            return
+        plan = {
+            "steps": [
+                {
+                    "name": "Change mount point",
+                    "action": "change_mountpoint",
+                    "device": f"/dev/{part.name}",
+                    "uuid": part.uuid or "",
+                    "fstype": part.fstype or "auto",
+                    "old": current,
+                    "new": new,
+                    "owner": getpass.getuser(),
+                }
+            ]
+        }
+        from omadisk.helper import run_privileged
+
+        self.operations.setVisible(True)
+        self.operations.show_job(f"Renaming mount point to {new}")
+        result = run_privileged(plan)
+        message = "Mount point change did not report."
+        ok = False
+        for line in result.stdout.splitlines():
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ok, message = report["ok"], report["message"]
+        self.operations.finish_bar("Done" if ok else "Stopped", 100 if ok else 0)
+        self.operations.show_result(message)
+        QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
 
     def release_fstab(self, part) -> None:

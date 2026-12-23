@@ -151,6 +151,22 @@ class MountGuard:
             return "There is no filesystem here to mount."
         return None
 
+    def mountpoint_refusal(self, part: Partition, new: str) -> str | None:
+        if part.fstype in (None, "swap", "crypto_LUKS"):
+            return "There is no filesystem here to name a mount point for."
+        if not new.startswith("/"):
+            return "A mount point is a full path, like /mnt/games."
+        if any(char.isspace() for char in new):
+            return "Mount points with spaces are not supported yet."
+        if new in self.SYSTEM_MOUNTPOINTS or new in ("/home", "/usr", "/var", "/etc"):
+            return f"{new} is part of the running system. Pick another name."
+        current = self.fstab_mountpoint(part) or part.mountpoint
+        if new == current:
+            return f"It already mounts at {new}."
+        if new in self.fstab.values():
+            return f"{new} is already named in fstab for another drive."
+        return None
+
     def lock_refusal(self, part: Partition) -> str | None:
         if part.fstype != "crypto_LUKS":
             return "This partition is not encrypted."
