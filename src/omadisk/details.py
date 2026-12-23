@@ -90,7 +90,16 @@ class DetailsPane(QWidget):
         uuid_label.setWordWrap(True)
         uuid_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.form.addRow("UUID", uuid_label)
-        self.form.addRow("Mounted at", QLabel(part.mountpoint or "—"))
+        mount_label = QLabel(part.mountpoint or "—")
+        mount_label.setWordWrap(True)
+        mount_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        mount_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
+        mount_label.setMinimumWidth(0)
+        self.form.addRow("Mounted at", mount_label)
         if part.used_percent:
             percent = int(part.used_percent.rstrip("%"))
             bar = QProgressBar()
