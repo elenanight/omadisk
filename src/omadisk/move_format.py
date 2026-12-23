@@ -105,14 +105,45 @@ class DiskLayout:
 
 
 class PartitionMap(QWidget):
-    """A GParted-style bar: disk, partitions, and the move ghost."""
+    """A GParted-style bar: drag the partition, ghost shows landing."""
+
+    shift_dragged = Signal(int)
 
     def __init__(self, layout: DiskLayout, part: Partition, parent=None) -> None:
         super().__init__(parent)
         self.layout_data = layout
         self.part = part
         self.shift_mib = 0
+        self._drag_start_x: int | None = None
+        self._drag_start_shift = 0
         self.setMinimumHeight(72)
+        self.setCursor(Qt.CursorShape.SizeHorCursor)
+        self.setToolTip("Drag the highlighted partition left or right.")
+
+    def shift_for_drag(self, dx_pixels: int, width: int) -> int:
+        low, high = self.layout_data.bounds_mib(self.part)
+        mib = 1024 * 1024
+        delta = int(dx_pixels / max(1, width) * self.layout_data.size_bytes / mib)
+        return max(low, min(high, self._drag_start_shift + delta))
+
+    def mousePressEvent(self, event) -> None:
+        self._drag_start_x = int(event.position().x())
+        self._drag_start_shift = self.shift_mib
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_start_x is None:
+            return
+        shift = self.shift_for_drag(
+            int(event.position().x()) - self._drag_start_x, self.width()
+        )
+        self.set_shift(shift)
+        self.shift_dragged.emit(shift)
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_start_x = None
+        event.accept()
 
     def set_shift(self, shift_mib: int) -> None:
         self.shift_mib = shift_mib
@@ -224,6 +255,7 @@ class MoveDialog(QDialog):
         layout.addWidget(QLabel("Shift by (negative = toward disk start):"))
         layout.addWidget(self.shift)
         self.slider.valueChanged.connect(self._shift_changed)
+        self.map.shift_dragged.connect(self._shift_changed)
         self.shift.valueChanged.connect(self._shift_changed)
         if low == 0 and high == 0:
             layout.addWidget(
