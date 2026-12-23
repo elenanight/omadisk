@@ -326,7 +326,9 @@ class MainWindow(QMainWindow):
         return super().eventFilter(watched, event)
 
     def _on_right_click(self, position) -> None:
-        item = self.tree.itemAt(position)
+        # Signal position is in tree coordinates (header included);
+        # itemAt wants viewport coordinates. Unmapped, it lands a row low.
+        item = self.tree.itemAt(self.tree.viewport().mapFrom(self.tree, position))
         if item is None:
             return
         self.tree.setCurrentItem(item)
