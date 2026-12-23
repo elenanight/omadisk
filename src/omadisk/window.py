@@ -317,7 +317,7 @@ class MainWindow(QMainWindow):
         if (
             watched is self.tree
             and event.type() == QEvent.Type.KeyPress
-            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Menu)
             and self.tree.currentItem() is not None
         ):
             self._show_actions()
