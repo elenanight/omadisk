@@ -35,6 +35,12 @@ class PrivilegedHelper:
                 cls._report(step["name"], False, f"Unknown action {action}.")
                 return 1
             ok, message = handler(step, state)
+            if not ok and state.get("restore_mounts"):
+                restored, restore_message = cls._restore_mounts(state)
+                if restored:
+                    message = f"{message} Existing partitions mounted back."
+                else:
+                    message = f"{message} {restore_message}"
             cls._report(step["name"], ok, message)
             if not ok:
                 return 1
@@ -54,6 +60,58 @@ class PrivilegedHelper:
             return False, f"{args[0]} is not installed on this system."
         output = (result.stderr or result.stdout).strip()
         return result.returncode == 0, output
+
+    SYSTEM_MOUNTPOINTS: ClassVar[frozenset[str]] = frozenset(
+        {"/", "/boot", "/boot/efi", "/home", "/usr", "/var", "/etc"}
+    )
+
+    @classmethod
+    def _do_unmount_drive(cls, step: dict, state: dict) -> tuple[bool, str]:
+        mounts = step.get("mounts", [])
+        for mount in mounts:
+            if mount["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
+                return False, (
+                    f"{mount['device']} is mounted at {mount['mountpoint']}, "
+                    "a system mount. Refusing to unmount it."
+                )
+        state["restore_mounts"] = list(mounts)
+        for mount in mounts:
+            ok, output = cls._command(["umount", mount["mountpoint"]])
+            if not ok:
+                return False, (
+                    f"Could not unmount {mount['device']} from "
+                    f"{mount['mountpoint']}. Close anything using it, "
+                    f"then try again. {output}"
+                ).strip()
+        if not mounts:
+            return True, "Nothing on the drive was mounted."
+        names = ", ".join(mount["device"] for mount in mounts)
+        return True, f"Unmounted {names} so the partition table can change."
+
+    @classmethod
+    def _restore_mounts(cls, state: dict) -> tuple[bool, str]:
+        mounts = state.pop("restore_mounts", [])
+        for mount in mounts:
+            device, mountpoint = mount["device"], mount["mountpoint"]
+            current = subprocess.run(
+                ["findmnt", "-rn", "-o", "TARGET", "--source", device],
+                capture_output=True, text=True, check=False,
+            ).stdout.splitlines()
+            if mountpoint in current:
+                continue
+            Path(mountpoint).mkdir(parents=True, exist_ok=True)
+            ok, output = cls._command(["mount", device, mountpoint])
+            if not ok:
+                return False, (
+                    f"Could not mount {device} back at {mountpoint}. {output}"
+                ).strip()
+        return True, "Existing partitions mounted back."
+
+    @classmethod
+    def _do_remount_drive(cls, step: dict, state: dict) -> tuple[bool, str]:
+        if not state.get("restore_mounts"):
+            return True, "Nothing needed mounting back."
+        return cls._restore_mounts(state)
 
     @classmethod
     def _do_initialize_gpt(cls, step: dict, state: dict) -> tuple[bool, str]:
@@ -215,9 +273,19 @@ class PrivilegedHelper:
                 Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
                 with fstab.open("a") as handle:
                     handle.write(line + "\n")
-            ok, output = cls._command(["mount", mountpoint])
+        device = state.get("device", "")
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        current = subprocess.run(
+            ["findmnt", "-rn", "-o", "TARGET", "--source", device],
+            capture_output=True, text=True, check=False,
+        ).stdout.splitlines() if device else []
+        for elsewhere in current:
+            if elsewhere != mountpoint:
+                cls._command(["umount", elsewhere])
+        if mountpoint in current:
+            ok, output = True, ""
         else:
-            ok, output = cls._command(["mount", state.get("device", ""), mountpoint])
+            ok, output = cls._command(["mount", device, mountpoint])
         if not ok:
             return False, output
         owner = step["owner"]
