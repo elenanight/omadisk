@@ -1,6 +1,6 @@
 from importlib.metadata import version
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
 
@@ -17,6 +17,9 @@ class TopBar(QToolBar):
     def __init__(self, parent=None) -> None:
         super().__init__("Main", parent)
         self.setMovable(False)
+        self.setFloatable(False)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        self.toggleViewAction().setEnabled(False)
 
         title_label = QLabel(f"omadisk {version('omadisk')}")
         title_font = title_label.font()

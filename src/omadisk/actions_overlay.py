@@ -60,16 +60,19 @@ class ActionsOverlay(QWidget):
             chip.setObjectName("managedChip")
             self.chips_layout.addWidget(chip)
         self.chips.setVisible(bool(chips))
+        self.setVisible(True)
         self.buttons.layout.invalidate()
         self.layout.invalidate()
         self.layout.activate()
-        self.panel.adjustSize()
+        hint = self.layout.sizeHint()
+        self.panel.setFixedHeight(hint.height())
+        self.panel.resize(460, hint.height())
+        self.layout.activate()
         panel_size = self.panel.size()
         self.panel.move(
             (area.width() - panel_size.width()) // 2,
             (area.height() - panel_size.height()) // 2,
         )
-        self.setVisible(True)
         self.raise_()
         self.buttons.focus_first()
 
