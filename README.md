@@ -46,21 +46,33 @@ Early, but real. What works today:
 - Delete partitions with a confirm dialog naming the exact
   device; mounted partitions unmount first in the same flow,
   system volumes refuse in plain words
+- Change a mount point: rename where a partition mounts, its
+  fstab entry updates to match (with backup), and it remounts
+  there — rolling back if anything fails
+- One universal mount name check everywhere a mount point is
+  named — wizard, actions, helper: a name already used in
+  fstab or live-mounted by another drive is refused by name
 - Read-only benchmark with pause, resume, and cancel
 
 ### Flow
 
 - Actions overlay per drive or partition (top bar, Alt+A,
-  Enter, or right-click the row), two-column glyph menu with
-  FSTAB / ENCRYPTED / USB chips; Benchmark is a universal
+  Enter, Menu key, or right-click the row), two-column glyph
+  menu with FSTAB / ENCRYPTED / USB chips, full keyboard
+  tab order with accent focus; Benchmark is a universal
   top-bar button
+- Operations strip with a live elapsed timer on every job —
+  pause stops the clock — and a plain "Took 0:07" at the end
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
 - Wizard (Alt+W) over operation chains: recipes plotted step
-  by step before anything runs, executed in order, stopping
-  cleanly on failure, pause and cancel between steps —
-  games/dev/projects drive (partition, format, label, mount
-  point, fstab with backup) and virtual test disk (qcow2)
+  by step before anything runs — including unmounting the
+  drive first and mounting existing partitions back after —
+  executed in order with each step reporting live, stopping
+  cleanly on failure, pause and cancel between steps, one
+  password for the whole plot. Recipes: games/dev/projects
+  drive (partition, format, label, mount point, fstab with
+  backup) and virtual test disk (qcow2)
 - Full CLI beside the GUI: list, show, mount, eject, smart,
   benchmark, rename, resize, create, format, move, delete —
   with aliases and sentence-style create
@@ -69,8 +81,6 @@ Early, but real. What works today:
 
 What's coming:
 
-- Adjust an existing mount point: move where a partition
-  mounts (and its fstab entry) without rebuilding it
 - NTFS/vfat/exfat shrink with the filesystem tool first,
   then the partition
 - More wizard recipes:
