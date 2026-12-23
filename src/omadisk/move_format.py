@@ -411,6 +411,7 @@ class FormatWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -546,6 +547,7 @@ class CreatePartitionWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(f"/dev/{self.drive_name}"),
@@ -604,6 +606,7 @@ class DeleteWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),

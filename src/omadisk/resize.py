@@ -33,6 +33,7 @@ class ResizeWorker(QThread):
             repair = subprocess.run(
                 [
                     "busctl",
+                    "--timeout=86400",
                     "call",
                     "org.freedesktop.UDisks2",
                     UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -60,6 +61,7 @@ class ResizeWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -103,6 +105,7 @@ class ResizeWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),

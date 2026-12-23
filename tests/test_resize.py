@@ -23,7 +23,7 @@ def test_offline_ext4_repairs_before_resize(monkeypatch):
     calls = []
 
     def fake_run(args, **kw):
-        calls.append(args[5])  # busctl method
+        calls.append(args[6])  # busctl method
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr("omadisk.resize.subprocess.run", fake_run)
