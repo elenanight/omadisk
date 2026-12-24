@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync
+      - run: uv python install 3.14
+      - run: uv sync --all-groups
       - run: uv run ruff check .
       - run: QT_QPA_PLATFORM=offscreen uv run pytest -q
