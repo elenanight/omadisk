@@ -106,24 +106,12 @@ class MountGuard:
     )
 
     def __init__(self, fstab_path: str = "/etc/fstab") -> None:
-        self.fstab = self._read_fstab(fstab_path)
+        from omadisk.fstab import Fstab
 
-    def _read_fstab(self, path: str) -> dict[str, str]:
-        entries: dict[str, str] = {}
-        try:
-            with open(path) as handle:
-                for line in handle:
-                    fields = line.split()
-                    if len(fields) < 2 or line.lstrip().startswith("#"):
-                        continue
-                    source, mountpoint = fields[0], fields[1]
-                    if source.startswith("UUID="):
-                        entries[source.removeprefix("UUID=")] = mountpoint
-                    elif source.startswith("/dev/"):
-                        entries[source.removeprefix("/dev/")] = mountpoint
-        except OSError:
-            pass
-        return entries
+        self.fstab = {
+            key.removeprefix("/dev/"): value
+            for key, value in Fstab(fstab_path).entries().items()
+        }
 
     def fstab_mountpoint(self, part: Partition) -> str | None:
         if part.uuid and part.uuid in self.fstab:

@@ -297,15 +297,9 @@ class PrivilegedHelper:
             uuid = state.get("uuid", "")
             if not uuid:
                 return False, "Could not read the new partition UUID."
-            line = (
-                f"UUID={uuid} {mountpoint} {step['fstype']} "
-                "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
-            )
-            fstab = Path("/etc/fstab")
-            if line not in fstab.read_text():
-                Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
-                with fstab.open("a") as handle:
-                    handle.write(line + "\n")
+            from omadisk.fstab import Fstab
+
+            Fstab().add(uuid, mountpoint, step["fstype"])
         device = state.get("device", "")
         occupied = subprocess.run(
             ["findmnt", "-rn", "-o", "SOURCE", mountpoint],
@@ -662,25 +656,11 @@ class PrivilegedHelper:
     @classmethod
     def _do_cleanup_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Auto-release stale /mnt fstab entries whose UUID is gone."""
-        known = set(step.get("known_uuids", []))
-        fstab = Path("/etc/fstab")
-        lines = fstab.read_text().splitlines()
-        kept, removed = [], []
-        for line in lines:
-            parts = line.split()
-            if (
-                len(parts) >= 2
-                and parts[0].startswith("UUID=")
-                and parts[1].startswith(("/mnt/", "/run/media/"))
-                and parts[0][5:] not in known
-            ):
-                removed.append(parts[1])
-                continue
-            kept.append(line)
+        from omadisk.fstab import Fstab
+
+        removed = Fstab().cleanup_stale(step.get("known_uuids", []))
         if not removed:
             return True, "fstab clean — no stale entries."
-        Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
-        fstab.write_text("\n".join(kept) + "\n")
         return True, f"Released stale fstab entries: {', '.join(removed)}."
 
     @classmethod
@@ -688,22 +668,10 @@ class PrivilegedHelper:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]
         mountpoint = step["mountpoint"]
-        fstab = Path("/etc/fstab")
-        lines = fstab.read_text().splitlines()
-        kept = [
-            line
-            for line in lines
-            if not (
-                line.split()
-                and line.split()[0] == f"UUID={uuid}"
-                and len(line.split()) > 1
-                and line.split()[1] == mountpoint
-            )
-        ]
-        if len(kept) == len(lines):
+        from omadisk.fstab import Fstab
+
+        if not Fstab().remove_uuid(uuid):
             return False, f"No fstab entry for {mountpoint} was found."
-        Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
-        fstab.write_text("\n".join(kept) + "\n")
         cls._command(["umount", mountpoint])
         return True, (
             f"Released {mountpoint} from fstab and unmounted it. "

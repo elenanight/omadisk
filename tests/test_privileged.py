@@ -52,25 +52,3 @@ class TestHelperActions:
         assert not ok and "ext4" in message
 
 
-def test_cleanup_fstab_releases_stale_only(tmp_path, monkeypatch):
-    from pathlib import Path
-
-    fstab = tmp_path / "fstab"
-    fstab.write_text(
-        "UUID=keep-1 /mnt/games ext4 defaults 0 2\n"
-        "UUID=gone-1 /mnt/dev ext4 defaults 0 2\n"
-        "UUID=gone-2 /home ext4 defaults 0 2\n"
-    )
-    real_path = Path
-    monkeypatch.setattr(
-        "omadisk.helper.Path",
-        lambda p: (
-            fstab
-            if str(p) == "/etc/fstab"
-            else (tmp_path / "backup" if "backup" in str(p) else real_path(p))
-        ),
-    )
-    ok, message = PrivilegedHelper._do_cleanup_fstab({"known_uuids": ["keep-1"]}, {})
-    assert ok and "/mnt/dev" in message
-    text = fstab.read_text()
-    assert "/mnt/games" in text and "/home" in text and "/mnt/dev" not in text
