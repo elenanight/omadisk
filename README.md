@@ -7,6 +7,8 @@ native-feeling desktop app that reads your current Omarchy theme,
 shows your drives and partitions honestly, and queues disk
 operations as a chain you can pause, resume, and stop cleanly.
 
+![omadisk main window](docs/screenshot.png)
+
 ## Status
 
 Early, but real. What works today:
