@@ -73,7 +73,8 @@ class OperationsStrip(QWidget):
         self.bar.setTextVisible(True)
         self.bar.setFormat("Idle")
 
-        self.start_button = QPushButton("Start queue")
+        self.start_button = QPushButton("Apply")
+        self.start_button.setObjectName("applyButton")
         self.start_button.setEnabled(False)
         self.start_button.clicked.connect(self.start_clicked.emit)
         self.pause_button = QPushButton("Pause")

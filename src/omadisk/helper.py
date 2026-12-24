@@ -510,6 +510,21 @@ class PrivilegedHelper:
     @classmethod
     def _do_delete_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
         drive, number = step["drive"], step["number"]
+        device = (
+            f"/dev/{drive}{number}" if drive[-1].isalpha() else f"/dev/{drive}p{number}"
+        )
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", "-S", device, "-o", "TARGET"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            targets = check.stdout.split()
+            if not targets:
+                break
+            for target in targets:
+                cls._command(["umount", target])
         result = subprocess.run(
             ["sfdisk", "--force", "--delete", f"/dev/{drive}", str(number)],
             capture_output=True,

@@ -61,7 +61,7 @@ class ActionRunner:
         self._queue.append((title, starter))
         self.operations.set_queue([t for t, _ in self._queue], running=self._busy)
         self.show_status(
-            f"Queued: {title} ({len(self._queue)} waiting) — hit Start queue."
+            f"Queued: {title} ({len(self._queue)} waiting) — hit Apply."
             if not self._busy
             else f"Queued: {title} ({len(self._queue)} waiting)"
         )
@@ -342,11 +342,7 @@ class ActionRunner:
             )
         if not self._confirm("Confirm delete", summary, "Delete"):
             return
-        if mountpoints:
-            result = MountManager().run(part, "unmount")
-            if not result.ok:
-                self.show_status(result.message)
-                return
+        # Unmount happens inside the helper at job start — no prompt here.
         self._run_job(
             DeleteWorker(part, self.parent),
             f"Deleting /dev/{part.name}",
