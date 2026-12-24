@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=omadisk
+Comment=Omarchy-native disk manager
+Exec=omadisk
+Icon=drive-harddisk
+Categories=System;Filesystem;
+Terminal=false
