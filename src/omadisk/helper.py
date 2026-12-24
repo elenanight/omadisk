@@ -575,6 +575,14 @@ class PrivilegedHelper:
         if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
             return False, "Refusing to mount over a system mountpoint."
         Path(step["mountpoint"]).mkdir(parents=True, exist_ok=True)
+        check = subprocess.run(
+            ["findmnt", "-n", "-o", "SOURCE", step["mountpoint"]],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if step["device"] in check.stdout:
+            return True, f"Already mounted at {step['mountpoint']}."
         ok, output = cls._command(["mount", step["device"], step["mountpoint"]])
         return ok, output or f"Mounted {step['device']} at {step['mountpoint']}."
 
@@ -582,8 +590,20 @@ class PrivilegedHelper:
     def _do_unmount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
         if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
             return False, "Refusing to unmount a system mount."
-        ok, output = cls._command(["umount", step["mountpoint"]])
-        return ok, output or f"Unmounted {step['mountpoint']}."
+        # Stacked mounts: unmount until the mountpoint is truly clear.
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", step["mountpoint"]],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if check.returncode != 0:
+                return True, f"Unmounted {step['mountpoint']}."
+            ok, output = cls._command(["umount", step["mountpoint"]])
+            if not ok:
+                return False, output
+        return False, f"{step['mountpoint']} is still mounted after 10 unmounts."
 
     @classmethod
     def _do_resize_filesystem(cls, step: dict, state: dict) -> tuple[bool, str]:
