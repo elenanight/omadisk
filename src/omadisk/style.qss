@@ -299,11 +299,11 @@ QSpinBox, QDoubleSpinBox {
 }
 
 QPushButton#applyButton {
-    background: \;
-    color: \;
+    background: $accent;
+    color: $background;
     font-weight: bold;
 }
 QPushButton#applyButton:disabled {
-    background: \;
-    color: \;
+    background: $lighter_background;
+    color: $muted;
 }
