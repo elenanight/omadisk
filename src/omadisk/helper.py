@@ -375,7 +375,7 @@ class PrivilegedHelper:
         if new in cls.SYSTEM_MOUNTPOINTS:
             return False, f"{new} is a system mount. Refusing."
         occupied = subprocess.run(
-            ["findmnt", "-rn", "-o", "SOURCE", "--target", new],
+            ["findmnt", "-rn", "-o", "SOURCE", new],
             capture_output=True,
             text=True,
             check=False,
