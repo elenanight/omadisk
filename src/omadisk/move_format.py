@@ -622,7 +622,7 @@ class DeleteWorker(QThread):
             and self.part.number
         ):
             result = PrivilegedOps.delete_partition(
-                self.part.parent_name, self.part.number
+                self.part.parent_name, self.part.number, self.part.uuid or ""
             )
             if result.returncode == 0:
                 self.finished_ok.emit(f"/dev/{self.part.name} deleted.")

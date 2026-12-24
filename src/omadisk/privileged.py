@@ -67,7 +67,7 @@ class PrivilegedOps:
         )
 
     @classmethod
-    def delete_partition(cls, drive: str, number: int):
+    def delete_partition(cls, drive: str, number: int, uuid: str = ""):
         return cls.run_plan(
             [
                 {
