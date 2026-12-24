@@ -56,6 +56,14 @@ Early, but real. What works today:
   fstab or live-mounted by another drive is refused by name
 - Read-only benchmark with pause, resume, and cancel
 
+![Actions overlay](docs/actions.png)
+
+![Wizard recipes](docs/wizard_1.png)
+
+![Wizard drive choice](docs/wizard_2.png)
+
+![Wizard details](docs/wizard_3.png)
+
 ### Flow
 
 - Actions overlay per drive or partition (top bar, Alt+A,
