@@ -1,5 +1,11 @@
 # omadisk
 
+[![version](https://img.shields.io/badge/version-0.1.0-orange)](pyproject.toml)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
+[![platform](https://img.shields.io/badge/platform-Omarchy%20%7C%20Arch-lightgrey)](#running-it)
+[![tests](https://img.shields.io/badge/tests-78%20passing-brightgreen)](#developing)
+
 Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails, pausable and chainable.
 
 Omarchy shouldn't need GNOME to manage a disk. omadisk is a
