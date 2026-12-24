@@ -27,3 +27,10 @@ Only the latest release is supported. Fixes land there first.
   stored, logged, or placed on a command line.
 - System volumes refuse destructive actions in plain words.
 - fstab edits are backed up before every write.
+- Drive serials and partition UUIDs are read fresh from the
+  system into memory and shown in the details view. omadisk
+  keeps no database, log, or config copy of them, and makes
+  no network calls. The one place a UUID is written is
+  /etc/fstab (with its backup), only when you ask for a
+  permanent mount. Helper plans travel over stdin, never on
+  a command line.
