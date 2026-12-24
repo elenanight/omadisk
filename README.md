@@ -4,7 +4,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
 [![platform](https://img.shields.io/badge/platform-Omarchy%20%7C%20Arch-lightgrey)](#running-it)
-[![tests](https://img.shields.io/badge/tests-78%20passing-brightgreen)](#developing)
+[![tests](https://github.com/elenanight/omadisk/actions/workflows/tests.yml/badge.svg)](https://github.com/elenanight/omadisk/actions/workflows/tests.yml)
 
 Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails, pausable and chainable.
 
