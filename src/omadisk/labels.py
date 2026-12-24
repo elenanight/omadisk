@@ -16,6 +16,17 @@ class LabelManager:
     """Renames filesystem labels through udisks2."""
 
     def rename(self, part: Partition, new_label: str) -> LabelResult:
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active() and part.fstype:
+            result = PrivilegedOps.set_label(
+                part.path or f"/dev/{part.name}", part.fstype, new_label
+            )
+            if result.returncode == 0:
+                return LabelResult(
+                    True, f"/dev/{part.name} is now labeled {new_label}."
+                )
+            return LabelResult(False, "Label change failed in helper session.")
         interface = QDBusInterface(
             "org.freedesktop.UDisks2",
             UDisks.object_path(part.path or f"/dev/{part.name}"),

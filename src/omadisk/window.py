@@ -86,6 +86,7 @@ class MainWindow(QMainWindow):
             self.status.showMessage,
             parent=self,
         )
+        self.operations.start_clicked.connect(self.runner.start_queue)
         self.operations.pause_clicked.connect(self.runner.toggle_benchmark_pause)
         self.operations.cancel_clicked.connect(self.runner.cancel_benchmark)
 
