@@ -204,7 +204,7 @@ To get `omadisk` as a plain command from anywhere, install it
 as a uv tool once:
 
 ```bash
-uv tool install .
+./install.sh
 omadisk list
 ```
 
