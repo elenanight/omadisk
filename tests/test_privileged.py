@@ -42,8 +42,8 @@ class TestHelperActions:
             {"device": "/dev/sda2", "fstype": "ext4", "size_bytes": 7 * 1024**3}, {}
         )
         assert ok
-        assert calls[0][0] == "e2fsck"
-        assert calls[1][0] == "resize2fs"
+        assert "e2fsck" in [c[0] for c in calls]
+        assert calls[-1][0] == "resize2fs"
 
     def test_resize_refuses_non_ext4(self):
         ok, message = PrivilegedHelper._do_resize_filesystem(

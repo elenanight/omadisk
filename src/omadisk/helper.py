@@ -620,6 +620,19 @@ class PrivilegedHelper:
             return ok, output or f"btrfs resized to {size_mib} MiB."
         if fstype != "ext4":
             return False, f"Helper resize supports ext4/btrfs, not {fstype}."
+        # Belt and braces: unmount the device here, whatever the GUI did.
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", "-S", device, "-o", "TARGET"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            targets = check.stdout.split()
+            if not targets:
+                break
+            for target in targets:
+                cls._command(["umount", target])
         ok, output = cls._command(["e2fsck", "-fy", device])
         # e2fsck exit 1 = errors corrected; treat corrected as ok
         lowered = output.lower()
