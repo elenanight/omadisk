@@ -108,6 +108,20 @@ class Cli:
         move.add_argument("device")
         move.add_argument("shift_mib", type=int, help="positive right, negative left")
         move.add_argument("--yes", action="store_true")
+        mountpoint = sub.add_parser(
+            "mountpoint", help="change where a partition mounts (updates fstab)"
+        )
+        mountpoint.add_argument("device")
+        mountpoint.add_argument("path", help="new mount point, e.g. /mnt/games")
+        mountpoint.add_argument("--yes", action="store_true")
+        release = sub.add_parser(
+            "release", help="release a partition from fstab and unmount it"
+        )
+        release.add_argument("device")
+        release.add_argument("--yes", action="store_true")
+        sub.add_parser(
+            "cleanup", help="sweep stale fstab entries whose drives are gone"
+        )
         args = parser.parse_args(argv)
         if args.verb is None:
             parser.print_help()
@@ -496,3 +510,101 @@ class Cli:
             if not result.ok:
                 return 1
         return cls._run_worker(MoveWorker(part, args.shift_mib))
+
+    @classmethod
+    def _plan_result(cls, steps: list[dict]) -> int:
+        import json
+
+        from omadisk.privileged import PrivilegedOps
+
+        result = PrivilegedOps.run_plan(steps)
+        ok = False
+        for line in result.stdout.splitlines():
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            print(report["message"])
+            ok = report["ok"]
+        return 0 if ok else 1
+
+    @classmethod
+    def _mountpoint(cls, args) -> int:
+        import getpass
+
+        from omadisk.mounts import MountGuard
+
+        _, part = cls._find(args.device)
+        if part is None:
+            print(f"No such partition: {args.device}", file=sys.stderr)
+            return 1
+        guard = MountGuard()
+        refusal = guard.mount_name_refusal(args.path, except_uuid=part.uuid)
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        current = guard.fstab_mountpoint(part) or part.mountpoint or ""
+        if not cls._confirm(
+            f"Move {part.label or part.name} from {current or '—'} to {args.path}?",
+            args.yes,
+        ):
+            return 1
+        return cls._plan_result(
+            [
+                {
+                    "name": "Change mount point",
+                    "action": "change_mountpoint",
+                    "device": f"/dev/{part.name}",
+                    "uuid": part.uuid or "",
+                    "fstype": part.fstype or "auto",
+                    "old": current,
+                    "new": args.path,
+                    "owner": getpass.getuser(),
+                }
+            ]
+        )
+
+    @classmethod
+    def _release(cls, args) -> int:
+        from omadisk.mounts import MountGuard
+
+        _, part = cls._find(args.device)
+        if part is None:
+            print(f"No such partition: {args.device}", file=sys.stderr)
+            return 1
+        mountpoint = MountGuard().fstab_mountpoint(part)
+        if mountpoint is None or not part.uuid:
+            print("This partition is not managed by fstab.", file=sys.stderr)
+            return 1
+        if not cls._confirm(
+            f"Release {mountpoint} from fstab and unmount it?", args.yes
+        ):
+            return 1
+        return cls._plan_result(
+            [
+                {
+                    "name": "Release from fstab",
+                    "action": "release_fstab",
+                    "uuid": part.uuid,
+                    "mountpoint": mountpoint,
+                }
+            ]
+        )
+
+    @classmethod
+    def _cleanup(cls, args) -> int:
+        known = [
+            part.uuid
+            for drive in cls._drives()
+            for part in drive.partitions
+            if part.uuid
+        ]
+        return cls._plan_result(
+            [
+                {
+                    "name": "Clean stale fstab entries",
+                    "action": "cleanup_fstab",
+                    "known_uuids": known,
+                }
+            ]
+        )

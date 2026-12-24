@@ -162,6 +162,9 @@ omadisk create partition usb 50gb Games
 omadisk format sdc1 ext4 --label Test   # alias: mkfs
 omadisk move sdc1 100        # shift right 100 MiB; negative is left
 omadisk delete sdc2          # alias: rm
+omadisk mountpoint sda1 /mnt/games   # rename mount point, fstab follows
+omadisk release sda1         # release from fstab and unmount
+omadisk cleanup              # sweep stale fstab entries
 omadisk --test               # run the suite, open the report
 ```
 
