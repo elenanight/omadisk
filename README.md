@@ -234,6 +234,18 @@ Omarchy-themed HTML report in your browser. Guards are tested
 first, before any executor exists — destructive operations
 earn their code.
 
+## Roadmap to AUR
+
+- **0.1.2** — in-app update check against GitHub releases
+- **0.1.3** — SMART detail view, benchmark history
+- **0.1.4** — Keeper groundwork (qcow2 vault shelf)
+- **0.1.5** — LUKS lock/unlock proven on a real volume, NTFS resize
+- **0.1.6** — clone/copy and ISO wizard recipes
+- **0.1.7** — bar companion plugin
+- **0.1.8** — i18n groundwork
+- **0.1.9** — accessibility pass
+- **0.2.0** — AUR package
+
 ## License
 
 MIT
