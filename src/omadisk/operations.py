@@ -1,6 +1,6 @@
 import time
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -60,6 +60,8 @@ class OperationsStrip(QWidget):
     pause_clicked = Signal()
     cancel_clicked = Signal()
     start_clicked = Signal()
+    queue_remove = Signal(int)
+    queue_move = Signal(int, int)  # index, direction (-1 up, +1 down)
 
     def __init__(self) -> None:
         super().__init__()
@@ -116,9 +118,37 @@ class OperationsStrip(QWidget):
             item = self.queue_rows.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        for index, title in enumerate(titles, start=1):
-            row = QLabel(f"{index}. {title}")
-            row.setProperty("queueRow", True)
+        for index, title in enumerate(titles):
+            row = QWidget()
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            label = QLabel(f"{index + 1}. {title}")
+            row_layout.addWidget(label, 1)
+            up = QPushButton("↑")
+            down = QPushButton("↓")
+            remove = QPushButton("✕")
+            for button, tip in (
+                (up, "Move up"),
+                (down, "Move down"),
+                (remove, "Remove from queue"),
+            ):
+                button.setToolTip(tip)
+                button.setFixedWidth(28)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            up.setEnabled(index > 0 and not running)
+            down.setEnabled(index < len(titles) - 1 and not running)
+            remove.setEnabled(not running)
+            up.clicked.connect(lambda _=False, i=index: self.queue_move.emit(i, -1))
+            down.clicked.connect(lambda _=False, i=index: self.queue_move.emit(i, 1))
+            remove.clicked.connect(lambda _=False, i=index: self.queue_remove.emit(i))
+            row_layout.addWidget(up)
+            row_layout.addWidget(down)
+            row_layout.addWidget(remove)
+            # Tab order: Apply -> row controls top to bottom -> Pause -> Cancel
+            QWidget.setTabOrder(self.start_button, up)
+            QWidget.setTabOrder(up, down)
+            QWidget.setTabOrder(down, remove)
+            QWidget.setTabOrder(remove, self.pause_button)
             self.queue_rows.addWidget(row)
         self.setMaximumHeight(96 + 22 * len(titles))
         self.start_button.setEnabled(bool(titles) and not running)

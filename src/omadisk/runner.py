@@ -66,6 +66,28 @@ class ActionRunner:
             else f"Queued: {title} ({len(self._queue)} waiting)"
         )
 
+    def _refresh_queue_ui(self) -> None:
+        self.operations.set_queue([t for t, _ in self._queue], running=self._busy)
+
+    def _queue_remove(self, index: int) -> None:
+        if self._busy or not (0 <= index < len(self._queue)):
+            return
+        title, _starter = self._queue.pop(index)
+        self._refresh_queue_ui()
+        self.show_status(f"Removed from queue: {title}")
+
+    def _queue_move(self, index: int, direction: int) -> None:
+        target = index + direction
+        if self._busy or not (0 <= index < len(self._queue)):
+            return
+        if not (0 <= target < len(self._queue)):
+            return
+        self._queue[index], self._queue[target] = (
+            self._queue[target],
+            self._queue[index],
+        )
+        self._refresh_queue_ui()
+
     def start_queue(self) -> None:
         if self._busy or not self._queue:
             return
