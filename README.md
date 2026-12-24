@@ -7,6 +7,8 @@ native-feeling desktop app that reads your current Omarchy theme,
 shows your drives and partitions honestly, and queues disk
 operations as a chain you can pause, resume, and stop cleanly.
 
+![omadisk main window](docs/screenshot.png)
+
 ## Status
 
 Early, but real. What works today:
@@ -54,6 +56,17 @@ Early, but real. What works today:
   fstab or live-mounted by another drive is refused by name
 - Read-only benchmark with pause, resume, and cancel
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/actions.png" width="360" alt="Actions overlay"><br><sub>Actions overlay</sub></td>
+    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/wizard_2.png" width="360" alt="Wizard drive choice"><br><sub>Wizard — choose a drive</sub></td>
+    <td align="center"><img src="docs/wizard_3.png" width="360" alt="Wizard details"><br><sub>Wizard — the details</sub></td>
+  </tr>
+</table>
+
 ### Flow
 
 - Actions overlay per drive or partition (top bar, Alt+A,
@@ -63,6 +76,10 @@ Early, but real. What works today:
   top-bar button
 - Operations strip with a live elapsed timer on every job —
   pause stops the clock — and a plain "Took 0:07" at the end
+- Job queue: stack actions from anywhere, reorder or remove
+  waiting jobs, then hit **Apply** — one password authorizes
+  the whole run through a privileged helper session; stale
+  fstab entries are swept automatically at the start
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
 - Wizard (Alt+W) over operation chains: recipes plotted step
@@ -78,6 +95,15 @@ Early, but real. What works today:
   with aliases and sentence-style create
 - `omadisk --test` runs the suite and opens an
   Omarchy-themed HTML report
+
+Known limits today:
+
+- LUKS lock/unlock is built but not yet proven against a real
+  locked volume — that proof is the 0.1.5 build
+- NTFS resize is not wired up yet; it lands with LUKS
+- The polkit policy/helper in `packaging/` is not installed by
+  default; without it, authorization falls back to one prompt
+  per queue run
 
 What's coming:
 
@@ -136,6 +162,9 @@ omadisk create partition usb 50gb Games
 omadisk format sdc1 ext4 --label Test   # alias: mkfs
 omadisk move sdc1 100        # shift right 100 MiB; negative is left
 omadisk delete sdc2          # alias: rm
+omadisk mountpoint sda1 /mnt/games   # rename mount point, fstab follows
+omadisk release sda1         # release from fstab and unmount
+omadisk cleanup              # sweep stale fstab entries
 omadisk --test               # run the suite, open the report
 ```
 
