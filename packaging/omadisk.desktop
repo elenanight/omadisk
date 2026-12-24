@@ -3,6 +3,6 @@ Type=Application
 Name=omadisk
 Comment=Omarchy-native disk manager
 Exec=omadisk
-Icon=drive-harddisk
+Icon=omadisk
 Categories=System;Filesystem;
 Terminal=false
