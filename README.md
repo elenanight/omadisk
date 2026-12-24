@@ -56,13 +56,16 @@ Early, but real. What works today:
   fstab or live-mounted by another drive is refused by name
 - Read-only benchmark with pause, resume, and cancel
 
-![Actions overlay](docs/actions.png)
-
-![Wizard recipes](docs/wizard_1.png)
-
-![Wizard drive choice](docs/wizard_2.png)
-
-![Wizard details](docs/wizard_3.png)
+<table>
+  <tr>
+    <td align="center"><img src="docs/actions.png" width="360" alt="Actions overlay"><br><sub>Actions overlay</sub></td>
+    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/wizard_2.png" width="360" alt="Wizard drive choice"><br><sub>Wizard — choose a drive</sub></td>
+    <td align="center"><img src="docs/wizard_3.png" width="360" alt="Wizard details"><br><sub>Wizard — the details</sub></td>
+  </tr>
+</table>
 
 ### Flow
 
