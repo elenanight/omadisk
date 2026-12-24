@@ -88,6 +88,13 @@ class ActionRunner:
         )
         self._refresh_queue_ui()
 
+    def cancel_queue(self) -> None:
+        if not self._busy and self._queue:
+            count = len(self._queue)
+            self._queue.clear()
+            self._refresh_queue_ui()
+            self.show_status(f"Queue cleared — {count} waiting job(s) dropped.")
+
     def start_queue(self) -> None:
         if self._busy or not self._queue:
             return
