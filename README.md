@@ -63,6 +63,10 @@ Early, but real. What works today:
   top-bar button
 - Operations strip with a live elapsed timer on every job —
   pause stops the clock — and a plain "Took 0:07" at the end
+- Job queue: stack actions from anywhere, reorder or remove
+  waiting jobs, then hit **Apply** — one password authorizes
+  the whole run through a privileged helper session; stale
+  fstab entries are swept automatically at the start
 - Keybinds overlay (Alt+K), details toggle (Alt+D),
   operations toggle (Alt+O)
 - Wizard (Alt+W) over operation chains: recipes plotted step
@@ -78,6 +82,15 @@ Early, but real. What works today:
   with aliases and sentence-style create
 - `omadisk --test` runs the suite and opens an
   Omarchy-themed HTML report
+
+Known limits today:
+
+- LUKS lock/unlock is built but not yet proven against a real
+  locked volume — that proof is the 0.1.5 build
+- NTFS resize is not wired up yet; it lands with LUKS
+- The polkit policy/helper in `packaging/` is not installed by
+  default; without it, authorization falls back to one prompt
+  per queue run
 
 What's coming:
 
