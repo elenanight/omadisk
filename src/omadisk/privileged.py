@@ -75,6 +75,7 @@ class PrivilegedOps:
                     "action": "delete_partition",
                     "drive": drive,
                     "number": number,
+                    "uuid": uuid,
                 }
             ]
         )
