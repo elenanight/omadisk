@@ -144,12 +144,13 @@ class OperationsStrip(QWidget):
             row_layout.addWidget(up)
             row_layout.addWidget(down)
             row_layout.addWidget(remove)
-            # Tab order: Apply -> row controls top to bottom -> Pause -> Cancel
+            self.queue_rows.addWidget(row)
+            # Tab order after the row joins the window:
+            # Apply -> row controls top to bottom -> Pause -> Cancel
             QWidget.setTabOrder(self.start_button, up)
             QWidget.setTabOrder(up, down)
             QWidget.setTabOrder(down, remove)
             QWidget.setTabOrder(remove, self.pause_button)
-            self.queue_rows.addWidget(row)
         self.setMaximumHeight(96 + 22 * len(titles))
         self.start_button.setEnabled(bool(titles) and not running)
         if titles:
