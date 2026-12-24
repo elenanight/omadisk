@@ -200,6 +200,16 @@ uv sync
 uv run omadisk
 ```
 
+To get `omadisk` as a plain command from anywhere, install it
+as a uv tool once:
+
+```bash
+uv tool install .
+omadisk list
+```
+
+After pulling new code, refresh it with `uv tool install --force .`
+
 Requires a Nerd Font for drive icons (Omarchy includes one).
 Without it the app still runs; icons may show as boxes.
 
