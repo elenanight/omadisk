@@ -541,23 +541,24 @@ class ActionRunner:
                 }
             ]
         }
-        from omadisk.helper import run_privileged
 
-        self.operations.setVisible(True)
-        self.operations.show_job(f"Renaming mount point to {new}")
-        result = run_privileged(plan)
-        message = "Mount point change did not report."
-        ok = False
-        for line in result.stdout.splitlines():
-            try:
-                report = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            ok, message = report["ok"], report["message"]
-        self.operations.finish_bar("Done" if ok else "Stopped", 100 if ok else 0)
-        self.operations.show_result(message)
-        QTimer.singleShot(4000, self._idle_if_no_job)
-        self.refresh(message)
+        def start_rename():
+            from omadisk.privileged import PrivilegedOps
+
+            result = PrivilegedOps.run_plan(plan["steps"])
+            message = "Mount point change did not report."
+            ok = False
+            for line in result.stdout.splitlines():
+                try:
+                    report = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                ok, message = report["ok"], report["message"]
+            self.operations.finish_bar("Done" if ok else "Stopped", 100 if ok else 0)
+            self.show_status(message)
+            self._job_finished()
+
+        self._enqueue(f"Renaming mount point to {new}", start_rename)
 
     def release_fstab(self, part) -> None:
         from omadisk.mounts import MountGuard
@@ -595,13 +596,18 @@ class ActionRunner:
                 }
             ]
         }
-        from omadisk.helper import run_privileged
 
-        result = run_privileged(plan)
-        message = "Release did not report."
-        for line in result.stdout.splitlines():
-            try:
-                message = json.loads(line)["message"]
-            except json.JSONDecodeError, KeyError:
-                continue
-        self.refresh(message)
+        def start_release():
+            from omadisk.privileged import PrivilegedOps
+
+            result = PrivilegedOps.run_plan(plan["steps"])
+            message = "Release did not report."
+            for line in result.stdout.splitlines():
+                try:
+                    message = json.loads(line)["message"]
+                except json.JSONDecodeError, KeyError:
+                    continue
+            self.show_status(message)
+            self._job_finished()
+
+        self._enqueue(f"Releasing {mountpoint} from fstab", start_release)
