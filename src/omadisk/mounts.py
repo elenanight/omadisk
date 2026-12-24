@@ -106,24 +106,12 @@ class MountGuard:
     )
 
     def __init__(self, fstab_path: str = "/etc/fstab") -> None:
-        self.fstab = self._read_fstab(fstab_path)
+        from omadisk.fstab import Fstab
 
-    def _read_fstab(self, path: str) -> dict[str, str]:
-        entries: dict[str, str] = {}
-        try:
-            with open(path) as handle:
-                for line in handle:
-                    fields = line.split()
-                    if len(fields) < 2 or line.lstrip().startswith("#"):
-                        continue
-                    source, mountpoint = fields[0], fields[1]
-                    if source.startswith("UUID="):
-                        entries[source.removeprefix("UUID=")] = mountpoint
-                    elif source.startswith("/dev/"):
-                        entries[source.removeprefix("/dev/")] = mountpoint
-        except OSError:
-            pass
-        return entries
+        self.fstab = {
+            key.removeprefix("/dev/"): value
+            for key, value in Fstab(fstab_path).entries().items()
+        }
 
     def fstab_mountpoint(self, part: Partition) -> str | None:
         if part.uuid and part.uuid in self.fstab:
@@ -150,6 +138,16 @@ class MountGuard:
         if part.fstype in (None, "swap"):
             return "There is no filesystem here to mount."
         return None
+
+    def free_mount_name(self, wanted: str, drives: list | None = None) -> str:
+        """First free variant: /mnt/projects, then projects1, projects2…"""
+        if self.mount_name_refusal(wanted, drives) is None:
+            return wanted
+        for number in range(1, 100):
+            candidate = f"{wanted}{number}"
+            if self.mount_name_refusal(candidate, drives) is None:
+                return candidate
+        return wanted
 
     def mount_name_refusal(
         self, new: str, drives: list | None = None, except_uuid: str | None = None
@@ -223,6 +221,26 @@ class MountManager:
     """Runs mount/unmount through udisks2 and translates its answers."""
 
     def run(self, part: Partition, action: str) -> MountResult:
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active():
+            mountpoint = MountGuard().fstab_mountpoint(part) or part.mountpoint
+            if action == "mount" and mountpoint:
+                result = PrivilegedOps.mount(f"/dev/{part.name}", mountpoint)
+            elif action == "unmount" and mountpoint:
+                result = PrivilegedOps.unmount(mountpoint)
+            else:
+                result = None
+            if result is not None:
+                import json as _json
+
+                message = ""
+                for line in result.stdout.splitlines():
+                    try:
+                        message = _json.loads(line)["message"]
+                    except ValueError, KeyError:
+                        continue
+                return MountResult(result.returncode == 0, message or "Done.")
         fstab_mount = MountGuard().fstab_mountpoint(part)
         if fstab_mount is not None:
             command = "mount" if action == "mount" else "umount"

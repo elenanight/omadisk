@@ -27,7 +27,37 @@ class PrivilegedHelper:
 
     @classmethod
     def run(cls) -> int:
+        if "--session" in sys.argv:
+            return cls.run_session()
         plan = json.load(sys.stdin)
+        return cls.run_plan(plan)
+
+    @classmethod
+    def run_session(cls) -> int:
+        """One authorization, many plans: read plan lines until EOF.
+
+        Each plan reports its steps, then a {"done": ok} marker.
+        The session ends when stdin closes or after 15 idle minutes.
+        """
+        import select
+
+        while True:
+            ready, _, _ = select.select([sys.stdin], [], [], 900)
+            if not ready:
+                return 0
+            line = sys.stdin.readline()
+            if not line:
+                return 0
+            try:
+                plan = json.loads(line)
+            except json.JSONDecodeError:
+                print(json.dumps({"done": False}), flush=True)
+                continue
+            ok = cls.run_plan(plan) == 0
+            print(json.dumps({"done": ok}), flush=True)
+
+    @classmethod
+    def run_plan(cls, plan: dict) -> int:
         state: dict[str, str] = {}
         for step in plan["steps"]:
             action = step["action"]
@@ -96,7 +126,9 @@ class PrivilegedHelper:
             device, mountpoint = mount["device"], mount["mountpoint"]
             current = subprocess.run(
                 ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-                capture_output=True, text=True, check=False,
+                capture_output=True,
+                text=True,
+                check=False,
             ).stdout.splitlines()
             if mountpoint in current:
                 continue
@@ -265,27 +297,29 @@ class PrivilegedHelper:
             uuid = state.get("uuid", "")
             if not uuid:
                 return False, "Could not read the new partition UUID."
-            line = (
-                f"UUID={uuid} {mountpoint} {step['fstype']} "
-                "defaults,nofail,x-systemd.device-timeout=10,noatime 0 2"
-            )
-            fstab = Path("/etc/fstab")
-            if line not in fstab.read_text():
-                Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
-                with fstab.open("a") as handle:
-                    handle.write(line + "\n")
+            from omadisk.fstab import Fstab
+
+            Fstab().add(uuid, mountpoint, step["fstype"])
         device = state.get("device", "")
         occupied = subprocess.run(
-            ["findmnt", "-rn", "-o", "SOURCE", "--target", mountpoint],
-            capture_output=True, text=True, check=False,
+            ["findmnt", "-rn", "-o", "SOURCE", mountpoint],
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.strip()
         if occupied and occupied != device:
             return False, f"{mountpoint} is already used by {occupied}."
         cls._command(["udevadm", "settle", "--timeout=10"])
-        current = subprocess.run(
-            ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-            capture_output=True, text=True, check=False,
-        ).stdout.splitlines() if device else []
+        current = (
+            subprocess.run(
+                ["findmnt", "-rn", "-o", "TARGET", "--source", device],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.splitlines()
+            if device
+            else []
+        )
         for elsewhere in current:
             if elsewhere != mountpoint:
                 cls._command(["umount", elsewhere])
@@ -335,8 +369,10 @@ class PrivilegedHelper:
         if new in cls.SYSTEM_MOUNTPOINTS:
             return False, f"{new} is a system mount. Refusing."
         occupied = subprocess.run(
-            ["findmnt", "-rn", "-o", "SOURCE", "--target", new],
-            capture_output=True, text=True, check=False,
+            ["findmnt", "-rn", "-o", "SOURCE", new],
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.strip()
         if occupied and occupied != device:
             return False, f"{new} already has {occupied} mounted on it."
@@ -344,11 +380,15 @@ class PrivilegedHelper:
         original = fstab.read_text()
         Path("/etc/fstab.omadisk-backup").write_text(original)
         fstab.write_text(
-            cls.rewrite_fstab(original, step.get("uuid", ""), device, new, step["fstype"])
+            cls.rewrite_fstab(
+                original, step.get("uuid", ""), device, new, step["fstype"]
+            )
         )
         current = subprocess.run(
             ["findmnt", "-rn", "-o", "TARGET", "--source", device],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout.splitlines()
         for mountpoint in current:
             ok, output = cls._command(["umount", mountpoint])
@@ -378,13 +418,16 @@ class PrivilegedHelper:
     def _drive_mounts(cls, drive: str) -> list[dict]:
         result = subprocess.run(
             ["lsblk", "--json", "-o", "NAME,MOUNTPOINTS", f"/dev/{drive}"],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         mounts = []
         try:
             devices = json.loads(result.stdout)["blockdevices"]
-        except (json.JSONDecodeError, KeyError):
+        except json.JSONDecodeError, KeyError:
             return mounts
+
         def walk(node):
             for mountpoint in node.get("mountpoints") or []:
                 if mountpoint:
@@ -393,6 +436,7 @@ class PrivilegedHelper:
                     )
             for child in node.get("children", []):
                 walk(child)
+
         for device in devices:
             walk(device)
         return mounts
@@ -407,9 +451,19 @@ class PrivilegedHelper:
         if not ok:
             return False, message
         result = subprocess.run(
-            ["sfdisk", "--force", "--move-data", "--move-use-fsync",
-             f"/dev/{drive}", "-N", str(number)],
-            input=f"{new_start},\n", capture_output=True, text=True, check=False,
+            [
+                "sfdisk",
+                "--force",
+                "--move-data",
+                "--move-use-fsync",
+                f"/dev/{drive}",
+                "-N",
+                str(number),
+            ],
+            input=f"{new_start},\n",
+            capture_output=True,
+            text=True,
+            check=False,
         )
         cls._command(["udevadm", "settle", "--timeout=10"])
         _restored_ok, restored = cls._restore_mounts(state)
@@ -428,26 +482,196 @@ class PrivilegedHelper:
         return True, f"Partition moved on /dev/{drive}. {restored}".strip()
 
     @classmethod
+    def _do_resize_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive, number = step["drive"], step["number"]
+        size_sectors = step["size_bytes"] // 512
+        result = subprocess.run(
+            ["sfdisk", "--force", f"/dev/{drive}", "-N", str(number)],
+            input=f",{size_sectors}\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            return (
+                False,
+                f"Partition resize failed: {detail[-1] if detail else 'sfdisk refused.'}",
+            )
+        return True, f"Partition {number} on /dev/{drive} resized."
+
+    @classmethod
+    def _do_delete_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive, number = step["drive"], step["number"]
+        device = (
+            f"/dev/{drive}{number}" if drive[-1].isalpha() else f"/dev/{drive}p{number}"
+        )
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", "-S", device, "-o", "TARGET"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            targets = check.stdout.split()
+            if not targets:
+                break
+            for target in targets:
+                cls._command(["umount", target])
+        result = subprocess.run(
+            ["sfdisk", "--force", "--delete", f"/dev/{drive}", str(number)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            return (
+                False,
+                f"Delete failed: {detail[-1] if detail else 'sfdisk refused.'}",
+            )
+        return True, f"Partition {number} deleted from /dev/{drive}."
+
+    @classmethod
+    def _do_format_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device, fstype, label = step["device"], step["fstype"], step.get("label", "")
+        tools = {
+            "ext4": ["mkfs.ext4", "-F"] + (["-L", label] if label else []) + [device],
+            "btrfs": ["mkfs.btrfs", "-f"] + (["-L", label] if label else []) + [device],
+            "xfs": ["mkfs.xfs", "-f"] + (["-L", label] if label else []) + [device],
+            "vfat": ["mkfs.vfat", "-F", "32"]
+            + (["-n", label] if label else [])
+            + [device],
+            "ntfs": ["mkfs.ntfs", "-f"] + (["-L", label] if label else []) + [device],
+            "exfat": ["mkfs.exfat"] + (["-L", label] if label else []) + [device],
+        }
+        if fstype not in tools:
+            return False, f"Helper format does not support {fstype}."
+        ok, output = cls._command(tools[fstype])
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        return ok, output or f"{device} formatted {fstype}."
+
+    @classmethod
+    def _do_eject_drive(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive = step["drive"]
+        for mount in cls._drive_mounts(drive):
+            cls._command(["umount", mount["mountpoint"]])
+        ok, output = cls._command(
+            ["udisksctl", "power-off", "-b", f"/dev/{drive}", "--no-user-interaction"]
+        )
+        return ok, output or f"/dev/{drive} powered off."
+
+    @classmethod
+    def _do_set_label(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device, fstype, label = step["device"], step["fstype"], step["label"]
+        tools = {
+            "ext4": ["e2label", device, label],
+            "btrfs": ["btrfs", "filesystem", "label", device, label],
+            "xfs": ["xfs_admin", "-L", label, device],
+            "vfat": ["fatlabel", device, label],
+            "ntfs": ["ntfslabel", device, label],
+            "exfat": ["exfatlabel", device, label],
+        }
+        if fstype not in tools:
+            return False, f"Helper label does not support {fstype}."
+        ok, output = cls._command(tools[fstype])
+        return ok, output or f"{device} labeled {label}."
+
+    @classmethod
+    def _do_mount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
+        if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
+            return False, "Refusing to mount over a system mountpoint."
+        Path(step["mountpoint"]).mkdir(parents=True, exist_ok=True)
+        check = subprocess.run(
+            ["findmnt", "-n", "-o", "SOURCE", step["mountpoint"]],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if step["device"] in check.stdout:
+            return True, f"Already mounted at {step['mountpoint']}."
+        ok, output = cls._command(["mount", step["device"], step["mountpoint"]])
+        return ok, output or f"Mounted {step['device']} at {step['mountpoint']}."
+
+    @classmethod
+    def _do_unmount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
+        if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
+            return False, "Refusing to unmount a system mount."
+        # Stacked mounts: unmount until the mountpoint is truly clear.
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", step["mountpoint"]],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if check.returncode != 0:
+                return True, f"Unmounted {step['mountpoint']}."
+            ok, output = cls._command(["umount", step["mountpoint"]])
+            if not ok:
+                return False, output
+        return False, f"{step['mountpoint']} is still mounted after 10 unmounts."
+
+    @classmethod
+    def _do_resize_filesystem(cls, step: dict, state: dict) -> tuple[bool, str]:
+        """ext4 resize with the check resize2fs demands, in-helper."""
+        device, fstype = step["device"], step["fstype"]
+        size_mib = step["size_bytes"] // (1024 * 1024)
+        if fstype == "btrfs":
+            mountpoint = step.get("mountpoint")
+            if not mountpoint:
+                return False, "btrfs resize needs the filesystem mounted."
+            ok, output = cls._command(
+                ["btrfs", "filesystem", "resize", f"{size_mib}M", mountpoint]
+            )
+            return ok, output or f"btrfs resized to {size_mib} MiB."
+        if fstype != "ext4":
+            return False, f"Helper resize supports ext4/btrfs, not {fstype}."
+        # Belt and braces: unmount the device here, whatever the GUI did.
+        for _ in range(10):
+            check = subprocess.run(
+                ["findmnt", "-n", "-S", device, "-o", "TARGET"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            targets = check.stdout.split()
+            if not targets:
+                break
+            for target in targets:
+                cls._command(["umount", target])
+        ok, output = cls._command(["e2fsck", "-fy", device])
+        # e2fsck exit 1 = errors corrected; treat corrected as ok
+        lowered = output.lower()
+        if not ok and not any(w in lowered for w in ("clean", "corrected", "modified")):
+            return (
+                False,
+                f"Filesystem check failed: {output.splitlines()[-1] if output else device}",
+            )
+        ok, output = cls._command(["resize2fs", device, f"{size_mib}M"])
+        return ok, output or f"{device} filesystem resized to {size_mib} MiB."
+
+    @classmethod
+    def _do_cleanup_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
+        """Auto-release stale /mnt fstab entries whose UUID is gone."""
+        from omadisk.fstab import Fstab
+
+        removed = Fstab().cleanup_stale(step.get("known_uuids", []))
+        if not removed:
+            return True, "fstab clean — no stale entries."
+        return True, f"Released stale fstab entries: {', '.join(removed)}."
+
+    @classmethod
     def _do_release_fstab(cls, step: dict, state: dict) -> tuple[bool, str]:
         """Remove one fstab entry by UUID, with backup, then unmount."""
         uuid = step["uuid"]
         mountpoint = step["mountpoint"]
-        fstab = Path("/etc/fstab")
-        lines = fstab.read_text().splitlines()
-        kept = [
-            line
-            for line in lines
-            if not (
-                line.split()
-                and line.split()[0] == f"UUID={uuid}"
-                and len(line.split()) > 1
-                and line.split()[1] == mountpoint
-            )
-        ]
-        if len(kept) == len(lines):
+        from omadisk.fstab import Fstab
+
+        if not Fstab().remove_uuid(uuid):
             return False, f"No fstab entry for {mountpoint} was found."
-        Path("/etc/fstab.omadisk-backup").write_text(fstab.read_text())
-        fstab.write_text("\n".join(kept) + "\n")
         cls._command(["umount", mountpoint])
         return True, (
             f"Released {mountpoint} from fstab and unmounted it. "
@@ -455,12 +679,104 @@ class PrivilegedHelper:
         )
 
 
+class HelperSession:
+    """One pkexec authorization feeding many queued plans.
+
+    Start once at queue start; each plan streams step reports and
+    ends at its done marker. Close ends the privileged process —
+    nothing passwordless is left open for other programs.
+    """
+
+    _active: HelperSession | None = None
+
+    def __init__(self) -> None:
+        package_parent = str(Path(__file__).resolve().parent.parent)
+        code = (
+            "import sys; sys.argv.append('--session')\n"
+            "from omadisk.helper import PrivilegedHelper\n"
+            "raise SystemExit(PrivilegedHelper.run())\n"
+        )
+        installed = Path("/usr/lib/omadisk/omadisk-helper")
+        command = (
+            ["pkexec", str(installed), "--session"]
+            if installed.exists()
+            else [
+                "pkexec",
+                "env",
+                f"PYTHONPATH={package_parent}",
+                sys.executable,
+                "-c",
+                code,
+            ]
+        )
+        self.process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self._stderr: list[str] = []
+        threading.Thread(target=self._drain, daemon=True).start()
+        HelperSession._active = self
+
+    def _drain(self) -> None:
+        assert self.process.stderr is not None
+        self._stderr.extend(self.process.stderr)
+
+    @classmethod
+    def active(cls) -> HelperSession | None:
+        session = cls._active
+        if session is not None and session.process.poll() is not None:
+            cls._active = None
+            return None
+        return session
+
+    def run_plan(self, plan: dict, on_step=None) -> subprocess.CompletedProcess:
+        assert self.process.stdin is not None and self.process.stdout is not None
+        self.process.stdin.write(json.dumps(plan) + "\n")
+        self.process.stdin.flush()
+        lines: list[str] = []
+        ok = False
+        for line in self.process.stdout:
+            try:
+                report = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if "done" in report:
+                ok = bool(report["done"])
+                break
+            lines.append(line)
+            if on_step is not None:
+                on_step(report)
+        return subprocess.CompletedProcess(
+            self.process.args,
+            0 if ok else 1,
+            stdout="".join(lines),
+            stderr="".join(self._stderr),
+        )
+
+    def close(self) -> None:
+        if HelperSession._active is self:
+            HelperSession._active = None
+        try:
+            if self.process.stdin:
+                self.process.stdin.close()
+            self.process.wait(timeout=10)
+        except OSError, subprocess.TimeoutExpired:
+            self.process.kill()
+
+
 def run_privileged(plan: dict, on_step=None) -> subprocess.CompletedProcess:
     """Invoke the helper under pkexec, once, with the package findable.
 
     Step reports stream line by line: on_step(report) fires as each
-    step finishes, not after the whole plan.
+    step finishes, not after the whole plan. Inside a queue run, the
+    active HelperSession carries the plan — no new authorization.
     """
+    session = HelperSession.active()
+    if session is not None:
+        return session.run_plan(plan, on_step=on_step)
     package_parent = str(Path(__file__).resolve().parent.parent)
     code = (
         "import traceback;\n"
@@ -473,15 +789,21 @@ def run_privileged(plan: dict, on_step=None) -> subprocess.CompletedProcess:
         "    traceback.print_exc()\n"
         "    raise SystemExit(1)\n"
     )
-    process = subprocess.Popen(
-        [
+    installed = Path("/usr/lib/omadisk/omadisk-helper")
+    command = (
+        ["pkexec", str(installed)]
+        if installed.exists()
+        else [
             "pkexec",
             "env",
             f"PYTHONPATH={package_parent}",
             sys.executable,
             "-c",
             code,
-        ],
+        ]
+    )
+    process = subprocess.Popen(
+        command,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

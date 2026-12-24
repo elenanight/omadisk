@@ -29,10 +29,40 @@ class ResizeWorker(QThread):
 
     def run(self) -> None:
         size_bytes = int(self.new_size_gib * 1024**3)
+        from omadisk.privileged import PrivilegedOps
+
+        if (
+            self.part.fstype == "ext4"
+            and self.offline
+            and PrivilegedOps.session_active()
+        ):
+            shrinking = size_bytes < self._partition_bytes()
+            if not shrinking and not self._resize_partition(size_bytes):
+                return
+            result = PrivilegedOps.resize_filesystem(
+                self.part.path or f"/dev/{self.part.name}", "ext4", size_bytes
+            )
+            if result.returncode != 0:
+                import json as _json
+
+                message = "Resize failed."
+                for line in result.stdout.splitlines():
+                    try:
+                        message = _json.loads(line)["message"]
+                    except (ValueError, KeyError):
+                        continue
+                self.failed.emit(message)
+                return
+            if shrinking and not self._resize_partition(size_bytes):
+                return
+            name = self.part.label or f"/dev/{self.part.name}"
+            self.finished_ok.emit(f"{name} resized to {self.new_size_gib:.1f} GiB.")
+            return
         if self.part.fstype == "ext4" and self.offline:
             repair = subprocess.run(
                 [
                     "busctl",
+                    "--timeout=86400",
                     "call",
                     "org.freedesktop.UDisks2",
                     UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -60,6 +90,7 @@ class ResizeWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -77,9 +108,14 @@ class ResizeWorker(QThread):
             check=False,
         )
         if result.returncode != 0:
-            self.failed.emit(
-                "Resize failed: " + result.stderr.strip().removeprefix("Call failed: ")
-            )
+            detail = result.stderr.strip().removeprefix("Call failed: ")
+            if "e2fsck" in detail:
+                detail = (
+                    "the filesystem needs a check first (e2fsck). "
+                    "Unmount it and resize again — the check runs "
+                    "automatically before an offline resize."
+                )
+            self.failed.emit("Resize failed: " + detail)
             return
 
         if shrinking and not self._resize_partition(size_bytes):
@@ -95,9 +131,20 @@ class ResizeWorker(QThread):
     def _resize_partition(self, size_bytes: int) -> bool:
         if self.part.parent_name is None or self.part.number is None:
             return True
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active():
+            result = PrivilegedOps.resize_partition(
+                self.part.parent_name, self.part.number, size_bytes
+            )
+            if result.returncode != 0:
+                self.failed.emit("Partition resize failed in helper session.")
+                return False
+            return True
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),

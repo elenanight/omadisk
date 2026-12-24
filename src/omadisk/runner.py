@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from omadisk.benchmark import BenchmarkWorker
 from omadisk.chains import ChainRunner
 from omadisk.dialog_buttons import DialogButtons
+from omadisk.dialog_text import DialogText
 from omadisk.drives import Drive, Partition
 from omadisk.labels import LabelManager
 from omadisk.mounts import (
@@ -39,12 +40,6 @@ from omadisk.resize_dialog import ResizeDialog
 from omadisk.wizard import WizardDialog
 
 
-def _wrapped(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
-    return label
-
-
 class ActionRunner:
     """Runs partition and drive actions, announces through operations."""
 
@@ -58,6 +53,68 @@ class ActionRunner:
         self.job_worker = None
         self.chain_runner: ChainRunner | None = None
         self.remount_part: Partition | None = None
+        self._queue: list[tuple[str, object]] = []
+        self._busy = False
+
+    def _enqueue(self, title: str, starter) -> None:
+        """Append a job to the queue; nothing runs until Start."""
+        self._queue.append((title, starter))
+        self.operations.set_queue([t for t, _ in self._queue], running=self._busy)
+        self.show_status(
+            f"Queued: {title} ({len(self._queue)} waiting) — hit Apply."
+            if not self._busy
+            else f"Queued: {title} ({len(self._queue)} waiting)"
+        )
+
+    def start_queue(self) -> None:
+        if self._busy or not self._queue:
+            return
+        # One authorization for the whole queue run.
+        from omadisk.helper import HelperSession
+
+        self._session = HelperSession()
+
+        # Auto-release stale fstab entries first, inside the session.
+        def cleanup():
+            from omadisk.drives import DriveReader
+            from omadisk.privileged import PrivilegedOps
+
+            uuids = [
+                part.uuid
+                for drive in DriveReader().read()
+                for part in drive.partitions
+                if part.uuid
+            ] + [
+                child.uuid
+                for drive in DriveReader().read()
+                for part in drive.partitions
+                for child in part.children
+                if child.uuid
+            ]
+            PrivilegedOps.cleanup_fstab(uuids)
+            self._job_finished()
+
+        self._queue.insert(0, ("Clean stale fstab entries", cleanup))
+        self._busy = True
+        title, starter = self._queue.pop(0)
+        self.operations.set_queue([t for t, _ in self._queue], running=True)
+        self.show_status(f"Starting queue: {title}")
+        starter()
+
+    def _job_finished(self) -> None:
+        if self._queue:
+            title, starter = self._queue.pop(0)
+            self.operations.set_queue([t for t, _ in self._queue], running=True)
+            self.show_status(f"Next in queue: {title}")
+            starter()
+            return
+        self._busy = False
+        self.operations.set_queue([])
+        session = getattr(self, "_session", None)
+        if session is not None:
+            session.close()
+            self._session = None
+        QTimer.singleShot(4000, self._idle_if_no_job)
 
     def rename(self, part: Partition) -> None:
         dialog = QDialog(self.parent)
@@ -110,27 +167,54 @@ class ActionRunner:
                     "Resize",
                 ):
                     return
-                result = MountManager().run(part, "unmount")
-                if not result.ok:
-                    self.show_status(result.message)
-                    return
+                # Unmount at job start, not queue time: a queued resize
+                # must not sit unmounted, and must not remount early.
+                self._unmount_before_resize = part
                 self.remount_part = part
                 refusal = None
         if refusal is not None:
             self.show_status(refusal)
             return
-        self.resize_worker = ResizeWorker(
-            part, new_size, self.parent, offline=self.remount_part is not None
+        # A manually-unmounted fstab drive mounts back after resize too.
+        if self.remount_part is None and MountGuard().fstab_mountpoint(part):
+            self.remount_part = part
+
+        def start_resize():
+            # Re-read the partition: mountpoints move between queue and start.
+            from omadisk.drives import DriveReader
+
+            fresh = part
+            for drive in DriveReader().read():
+                for candidate in drive.partitions:
+                    if candidate.name == part.name:
+                        fresh = candidate
+            if getattr(self, "_unmount_before_resize", None) is part:
+                part_ref = fresh
+                self._unmount_before_resize = None
+                result = MountManager().run(part_ref, "unmount")
+                if not result.ok:
+                    self.show_status(result.message)
+                    self._job_finished()
+                    return
+            self.resize_worker = ResizeWorker(
+                part,
+                new_size,
+                self.parent,
+                offline=self.remount_part is not None or not part.mountpoint,
+            )
+            self.resize_worker.finished_ok.connect(self._resize_done)
+            self.resize_worker.failed.connect(self._resize_done)
+            self.operations.setVisible(True)
+            self.operations.show_job(
+                f"Resizing {part.label or part.name} to {new_size:.1f} GiB"
+            )
+            self.operations.bar.setRange(0, 0)
+            self.operations.bar.setFormat("Working…")
+            self.resize_worker.start()
+
+        self._enqueue(
+            f"Resizing {part.label or part.name} to {new_size:.1f} GiB", start_resize
         )
-        self.resize_worker.finished_ok.connect(self._resize_done)
-        self.resize_worker.failed.connect(self._resize_done)
-        self.operations.setVisible(True)
-        self.operations.show_job(
-            f"Resizing {part.label or part.name} to {new_size:.1f} GiB"
-        )
-        self.operations.bar.setRange(0, 0)
-        self.operations.bar.setFormat("Working…")
-        self.resize_worker.start()
 
     def _resize_done(self, message: str) -> None:
         if self.remount_part is not None:
@@ -139,25 +223,25 @@ class ActionRunner:
             self.remount_part = None
         self.operations.finish_bar("Done")
         self.operations.show_result(message)
-        QTimer.singleShot(4000, self._idle_if_no_job)
         if self.resize_worker is not None:
             self.resize_worker.wait()
             self.resize_worker.deleteLater()
             self.resize_worker = None
         self.refresh(message)
+        self._job_finished()
 
     def benchmark(self, part: Partition) -> None:
-        if self.benchmark_worker is not None:
-            self.show_status("A benchmark is already running.")
-            return
-        self.benchmark_worker = BenchmarkWorker(
-            part.path or f"/dev/{part.name}", self.parent
-        )
-        self.benchmark_worker.progress.connect(self.operations.set_progress)
-        self.benchmark_worker.finished_ok.connect(self._benchmark_done)
-        self.benchmark_worker.failed.connect(self._benchmark_done)
-        self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
-        self.benchmark_worker.start()
+        def start_benchmark():
+            self.benchmark_worker = BenchmarkWorker(
+                part.path or f"/dev/{part.name}", self.parent
+            )
+            self.benchmark_worker.progress.connect(self.operations.set_progress)
+            self.benchmark_worker.finished_ok.connect(self._benchmark_done)
+            self.benchmark_worker.failed.connect(self._benchmark_done)
+            self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")
+            self.benchmark_worker.start()
+
+        self._enqueue(f"Benchmarking /dev/{part.name}", start_benchmark)
 
     def toggle_benchmark_pause(self) -> None:
         worker = self.chain_runner or self.benchmark_worker
@@ -183,7 +267,7 @@ class ActionRunner:
             self.benchmark_worker.wait()
             self.benchmark_worker.deleteLater()
             self.benchmark_worker = None
-        QTimer.singleShot(4000, self._idle_if_no_job)
+        self._job_finished()
 
     def move(self, part: Partition) -> None:
         if part.parent_name is None or not DiskLayout(part.parent_name).contains(part):
@@ -258,11 +342,7 @@ class ActionRunner:
             )
         if not self._confirm("Confirm delete", summary, "Delete"):
             return
-        if mountpoints:
-            result = MountManager().run(part, "unmount")
-            if not result.ok:
-                self.show_status(result.message)
-                return
+        # Unmount happens inside the helper at job start — no prompt here.
         self._run_job(
             DeleteWorker(part, self.parent),
             f"Deleting /dev/{part.name}",
@@ -334,14 +414,17 @@ class ActionRunner:
         return dialog.exec() == QDialog.DialogCode.Accepted
 
     def _run_job(self, worker, title: str) -> None:
-        self.job_worker = worker
-        worker.finished_ok.connect(self._job_done)
-        worker.failed.connect(self._job_done)
-        self.operations.setVisible(True)
-        self.operations.show_job(title)
-        self.operations.bar.setRange(0, 0)
-        self.operations.bar.setFormat("Working…")
-        worker.start()
+        def start_job():
+            self.job_worker = worker
+            worker.finished_ok.connect(self._job_done)
+            worker.failed.connect(self._job_done)
+            self.operations.setVisible(True)
+            self.operations.show_job(title)
+            self.operations.bar.setRange(0, 0)
+            self.operations.bar.setFormat("Working…")
+            worker.start()
+
+        self._enqueue(title, start_job)
 
     def _job_done(self, message: str) -> None:
         self.operations.finish_bar("Done")
@@ -353,6 +436,13 @@ class ActionRunner:
             self.job_worker = None
         self.chain_runner: ChainRunner | None = None
         self.remount_part: Partition | None = None
+        self._queue: list[tuple[str, object]] = []
+        self._busy = False
+        self.operations.set_queue([])
+        session = getattr(self, "_session", None)
+        if session is not None:
+            session.close()
+            self._session = None
         QTimer.singleShot(4000, self._idle_if_no_job)
         self.refresh(message)
 
@@ -365,25 +455,38 @@ class ActionRunner:
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.chain is None:
             return
         chain = dialog.chain
-        self.operations.setVisible(True)
-        self.operations.show_job(chain.title)
-        self.chain_runner = ChainRunner(chain, parent=self.parent)
-        self.chain_runner.progress.connect(self.operations.set_progress)
-        self.chain_runner.finished_ok.connect(self._chain_done)
-        self.chain_runner.failed.connect(self._chain_failed)
-        self.chain_runner.start()
+
+        def start_chain():
+            self.operations.setVisible(True)
+            self.operations.show_job(chain.title)
+            self.chain_runner = ChainRunner(chain, parent=self.parent)
+            self.chain_runner.progress.connect(self.operations.set_progress)
+            self.chain_runner.finished_ok.connect(self._chain_done)
+            self.chain_runner.failed.connect(self._chain_failed)
+            self.chain_runner.start()
+
+        self._enqueue(chain.title, start_chain)
 
     def _chain_done(self, message: str) -> None:
         self.operations.finish_bar("Done")
         self.operations.show_result(message)
-        QTimer.singleShot(4000, self._idle_if_no_job)
+        self.chain_runner = None
         self.refresh(message)
+        self._job_finished()
 
     def _chain_failed(self, message: str) -> None:
         self.operations.bar.setFormat("Stopped")
         self.operations.show_result(message)
-        QTimer.singleShot(8000, self._idle_if_no_job)
+        self.chain_runner = None
         self.refresh(message)
+        # A failed job stops the queue: later jobs may depend on it.
+        if self._queue:
+            dropped = len(self._queue)
+            self._queue.clear()
+            self.operations.set_queue([])
+            self.show_status(f"Queue stopped — {dropped} waiting job(s) dropped.")
+        self._busy = False
+        QTimer.singleShot(8000, self._idle_if_no_job)
 
     def change_mountpoint(self, part) -> None:
         from omadisk.mounts import MountGuard
@@ -395,7 +498,7 @@ class ActionRunner:
         dialog.setMinimumWidth(420)
         layout = QVBoxLayout(dialog)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"{part.label or part.name} mounts at {current or '—'}.\n"
                 "Name the new mount point. fstab updates to match, "
                 "with a backup, and the drive remounts there."
@@ -438,23 +541,24 @@ class ActionRunner:
                 }
             ]
         }
-        from omadisk.helper import run_privileged
 
-        self.operations.setVisible(True)
-        self.operations.show_job(f"Renaming mount point to {new}")
-        result = run_privileged(plan)
-        message = "Mount point change did not report."
-        ok = False
-        for line in result.stdout.splitlines():
-            try:
-                report = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            ok, message = report["ok"], report["message"]
-        self.operations.finish_bar("Done" if ok else "Stopped", 100 if ok else 0)
-        self.operations.show_result(message)
-        QTimer.singleShot(4000, self._idle_if_no_job)
-        self.refresh(message)
+        def start_rename():
+            from omadisk.privileged import PrivilegedOps
+
+            result = PrivilegedOps.run_plan(plan["steps"])
+            message = "Mount point change did not report."
+            ok = False
+            for line in result.stdout.splitlines():
+                try:
+                    report = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                ok, message = report["ok"], report["message"]
+            self.operations.finish_bar("Done" if ok else "Stopped", 100 if ok else 0)
+            self.show_status(message)
+            self._job_finished()
+
+        self._enqueue(f"Renaming mount point to {new}", start_rename)
 
     def release_fstab(self, part) -> None:
         from omadisk.mounts import MountGuard
@@ -467,7 +571,7 @@ class ActionRunner:
         dialog.setWindowTitle("Release from fstab")
         layout = QVBoxLayout(dialog)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"Remove the fstab entry for {mountpoint} and unmount it?\n"
                 "It will no longer mount at boot. "
                 "A backup is saved to /etc/fstab.omadisk-backup."
@@ -492,13 +596,18 @@ class ActionRunner:
                 }
             ]
         }
-        from omadisk.helper import run_privileged
 
-        result = run_privileged(plan)
-        message = "Release did not report."
-        for line in result.stdout.splitlines():
-            try:
-                message = json.loads(line)["message"]
-            except json.JSONDecodeError, KeyError:
-                continue
-        self.refresh(message)
+        def start_release():
+            from omadisk.privileged import PrivilegedOps
+
+            result = PrivilegedOps.run_plan(plan["steps"])
+            message = "Release did not report."
+            for line in result.stdout.splitlines():
+                try:
+                    message = json.loads(line)["message"]
+                except json.JSONDecodeError, KeyError:
+                    continue
+            self.show_status(message)
+            self._job_finished()
+
+        self._enqueue(f"Releasing {mountpoint} from fstab", start_release)

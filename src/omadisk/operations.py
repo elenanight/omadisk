@@ -59,6 +59,7 @@ class OperationsStrip(QWidget):
 
     pause_clicked = Signal()
     cancel_clicked = Signal()
+    start_clicked = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -72,19 +73,31 @@ class OperationsStrip(QWidget):
         self.bar.setTextVisible(True)
         self.bar.setFormat("Idle")
 
+        self.start_button = QPushButton("Apply")
+        self.start_button.setObjectName("applyButton")
+        self.start_button.setEnabled(False)
+        self.start_button.clicked.connect(self.start_clicked.emit)
         self.pause_button = QPushButton("Pause")
         self.cancel_button = QPushButton("Cancel")
         self.pause_button.clicked.connect(self.pause_clicked.emit)
         self.cancel_button.clicked.connect(self.cancel_clicked.emit)
 
+        self.queue_label = QLabel("")
         buttons = QHBoxLayout()
         buttons.addWidget(self.label, 1)
+        buttons.addWidget(self.queue_label)
+        buttons.addWidget(self.start_button)
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.cancel_button)
 
         layout.addLayout(buttons)
+        self.queue_rows = QVBoxLayout()
+        self.queue_rows.setSpacing(2)
+        layout.addLayout(self.queue_rows)
         layout.addWidget(self.bar)
         self._title = ""
+        self._progress_text = ""
+        self._percent: int | None = None
         self._timer = JobTimer()
         self._ticker = QTimer(self)
         self._ticker.setInterval(1000)
@@ -96,6 +109,21 @@ class OperationsStrip(QWidget):
     def _set_buttons_enabled(self, enabled: bool) -> None:
         self.pause_button.setEnabled(enabled)
         self.cancel_button.setEnabled(enabled)
+
+    def set_queue(self, titles: list[str], running: bool = False) -> None:
+        self.queue_label.setText(f"Queue — {len(titles)} waiting" if titles else "")
+        while self.queue_rows.count():
+            item = self.queue_rows.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for index, title in enumerate(titles, start=1):
+            row = QLabel(f"{index}. {title}")
+            row.setProperty("queueRow", True)
+            self.queue_rows.addWidget(row)
+        self.setMaximumHeight(96 + 22 * len(titles))
+        self.start_button.setEnabled(bool(titles) and not running)
+        if titles:
+            self.setVisible(True)
 
     def show_idle(self) -> None:
         self._ticker.stop()
@@ -109,6 +137,8 @@ class OperationsStrip(QWidget):
 
     def show_job(self, title: str) -> None:
         self._title = title
+        self._progress_text = "Working…"
+        self._percent = None
         self._timer.start()
         self._ticker.start()
         self._tick()
@@ -120,9 +150,19 @@ class OperationsStrip(QWidget):
         self.setVisible(True)
 
     def set_progress(self, percent: int, text: str) -> None:
+        self._percent = percent
+        self._progress_text = text
+        self.bar.setRange(0, 100)
         self.bar.setValue(percent)
-        self.bar.setFormat(text)
+        self._render_bar()
         self._set_text_dark(percent >= 50)
+
+    def _render_bar(self) -> None:
+        elapsed = JobTimer.format(self._timer.elapsed)
+        if self._percent is None:
+            self.bar.setFormat(f"{self._progress_text} · {elapsed}")
+        else:
+            self.bar.setFormat(f"{self._progress_text} · {self._percent}% · {elapsed}")
 
     def _set_text_dark(self, dark: bool) -> None:
         if self.bar.property("textDark") == dark:
@@ -135,6 +175,7 @@ class OperationsStrip(QWidget):
         if self._title:
             elapsed = JobTimer.format(self._timer.elapsed)
             self.label.setText(f"{self._title} · {elapsed} elapsed")
+            self._render_bar()
 
     def set_paused(self, paused: bool) -> None:
         if paused:

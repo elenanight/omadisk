@@ -19,16 +19,11 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.dialog_buttons import DialogButtons
+from omadisk.dialog_text import DialogText
 from omadisk.drives import Partition
 from omadisk.mounts import FormatGuard
 from omadisk.theme import Theme
 from omadisk.udisks import UDisks
-
-
-def _wrapped(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setWordWrap(True)
-    return label
 
 
 @dataclass
@@ -238,7 +233,7 @@ class MoveDialog(QDialog):
         self.setMinimumWidth(420)
         layout = QVBoxLayout(self)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"Move {part.label or part.name} ({part.size}) on "
                 f"/dev/{part.parent_name}. Every block is copied; "
                 "this can take a long time and must not be interrupted. "
@@ -265,7 +260,7 @@ class MoveDialog(QDialog):
         self.shift.valueChanged.connect(self._shift_changed)
         if low == 0 and high == 0:
             layout.addWidget(
-                _wrapped("No free space beside it — resize a neighbor first.")
+                DialogText.wrapped("No free space beside it — resize a neighbor first.")
             )
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
@@ -297,7 +292,7 @@ class FormatDialog(QDialog):
         self.setMinimumWidth(420)
         layout = QVBoxLayout(self)
         layout.addWidget(
-            _wrapped(
+            DialogText.wrapped(
                 f"Formatting {part.label or part.name} ({part.size}) "
                 "erases everything on it. This cannot be undone."
             )
@@ -403,6 +398,20 @@ class FormatWorker(QThread):
         self.label = label
 
     def run(self) -> None:
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active():
+            result = PrivilegedOps.format_partition(
+                self.part.path or f"/dev/{self.part.name}", self.fstype, self.label
+            )
+            if result.returncode == 0:
+                self.finished_ok.emit(
+                    f"/dev/{self.part.name} formatted as {self.fstype}"
+                    + (f" labeled {self.label}." if self.label else ".")
+                )
+            else:
+                self.failed.emit("Format failed in helper session.")
+            return
         options = ["auth.no_user_interaction", "b", "false"]
         count = 1
         if self.label:
@@ -411,6 +420,7 @@ class FormatWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),
@@ -447,7 +457,9 @@ class CreatePartitionDialog(QDialog):
         layout = QVBoxLayout(self)
         free_mib = free_bytes // (1024 * 1024)
         layout.addWidget(
-            _wrapped(f"Largest free space on /dev/{drive_name}: {free_mib} MiB.")
+            DialogText.wrapped(
+                f"Largest free space on /dev/{drive_name}: {free_mib} MiB."
+            )
         )
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(16, free_mib)
@@ -546,6 +558,7 @@ class CreatePartitionWorker(QThread):
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(f"/dev/{self.drive_name}"),
@@ -601,9 +614,25 @@ class DeleteWorker(QThread):
         self.part = part
 
     def run(self) -> None:
+        from omadisk.privileged import PrivilegedOps
+
+        if (
+            PrivilegedOps.session_active()
+            and self.part.parent_name
+            and self.part.number
+        ):
+            result = PrivilegedOps.delete_partition(
+                self.part.parent_name, self.part.number, self.part.uuid or ""
+            )
+            if result.returncode == 0:
+                self.finished_ok.emit(f"/dev/{self.part.name} deleted.")
+            else:
+                self.failed.emit("Delete failed in helper session.")
+            return
         result = subprocess.run(
             [
                 "busctl",
+                "--timeout=86400",
                 "call",
                 "org.freedesktop.UDisks2",
                 UDisks.object_path(self.part.path or f"/dev/{self.part.name}"),

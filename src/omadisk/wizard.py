@@ -190,12 +190,28 @@ class WizardDialog(QDialog):
             lambda button: self._recipe_changed(button.property("recipe"))
         )
         self.fstype_group.buttonClicked.connect(lambda button: self._refresh_plot())
-        self.drive_group.buttonClicked.connect(lambda button: self._refresh_plot())
+        self.drive_group.buttonClicked.connect(lambda button: self._drive_changed())
         self.size.valueChanged.connect(self._refresh_plot)
         self.size_slider.valueChanged.connect(self._slider_changed)
         self.label.textChanged.connect(self._refresh_plot)
         self.mountpoint.textChanged.connect(self._refresh_plot)
         self.fstab.toggled.connect(self._refresh_plot)
+        self._refresh_plot()
+
+    def _drive_changed(self) -> None:
+        """Clamp size to the newly picked drive's free space."""
+        checked = self.drive_group.checkedButton()
+        drive_name = checked.property("drive") if checked else None
+        if drive_name:
+            gaps = DiskLayout(drive_name).free_segments()
+            free_mib = max((gap[1] for gap in gaps), default=0) // (1024 * 1024)
+            max_gib = max(0.1, (free_mib - 2) / 1024)
+            if self.size.value() > max_gib:
+                self.size.blockSignals(True)
+                self.size.setValue(max_gib)
+                self.size.blockSignals(False)
+            self._slider_changed(self.size_slider.value())
+            return
         self._refresh_plot()
 
     def _slider_changed(self, percent: int) -> None:
@@ -305,10 +321,13 @@ class WizardDialog(QDialog):
         if mountpoint:
             from omadisk.mounts import MountGuard
 
-            refusal = MountGuard().mount_name_refusal(mountpoint, self.drives)
-            if refusal is not None:
-                self.plot_reason = refusal
-                return None
+            guard = MountGuard()
+            free = guard.free_mount_name(mountpoint, self.drives)
+            if free != mountpoint:
+                mountpoint = free
+                self.mountpoint.blockSignals(True)
+                self.mountpoint.setText(free)
+                self.mountpoint.blockSignals(False)
         layout = DiskLayout(drive_name)
         if layout.table_type == "dos" and layout.size_bytes > 2 * 1024**4:
             return None  # MBR cannot address past 2 TiB
@@ -348,9 +367,7 @@ class WizardDialog(QDialog):
                     "mounts": mounts,
                 }
             )
-            detail = ", ".join(
-                f"{m['device']} from {m['mountpoint']}" for m in mounts
-            )
+            detail = ", ".join(f"{m['device']} from {m['mountpoint']}" for m in mounts)
             steps.append(
                 ChainStep(
                     "Unmount existing partitions",
