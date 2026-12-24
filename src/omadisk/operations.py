@@ -153,6 +153,7 @@ class OperationsStrip(QWidget):
             QWidget.setTabOrder(remove, self.pause_button)
         self.setMaximumHeight(96 + 22 * len(titles))
         self.start_button.setEnabled(bool(titles) and not running)
+        self.cancel_button.setEnabled(bool(titles) or running)
         if titles:
             self.setVisible(True)
 
