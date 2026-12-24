@@ -87,8 +87,11 @@ class MainWindow(QMainWindow):
             parent=self,
         )
         self.operations.start_clicked.connect(self.runner.start_queue)
+        self.operations.queue_remove.connect(self.runner._queue_remove)
+        self.operations.queue_move.connect(self.runner._queue_move)
         self.operations.pause_clicked.connect(self.runner.toggle_benchmark_pause)
         self.operations.cancel_clicked.connect(self.runner.cancel_benchmark)
+        self.operations.cancel_clicked.connect(self.runner.cancel_queue)
 
         left = QWidget()
         left_layout = QVBoxLayout(left)
