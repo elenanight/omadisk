@@ -526,6 +526,25 @@ class PrivilegedHelper:
         return True, f"Partition {number} deleted from /dev/{drive}."
 
     @classmethod
+    def _do_format_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device, fstype, label = step["device"], step["fstype"], step.get("label", "")
+        tools = {
+            "ext4": ["mkfs.ext4", "-F"] + (["-L", label] if label else []) + [device],
+            "btrfs": ["mkfs.btrfs", "-f"] + (["-L", label] if label else []) + [device],
+            "xfs": ["mkfs.xfs", "-f"] + (["-L", label] if label else []) + [device],
+            "vfat": ["mkfs.vfat", "-F", "32"]
+            + (["-n", label] if label else [])
+            + [device],
+            "ntfs": ["mkfs.ntfs", "-f"] + (["-L", label] if label else []) + [device],
+            "exfat": ["mkfs.exfat"] + (["-L", label] if label else []) + [device],
+        }
+        if fstype not in tools:
+            return False, f"Helper format does not support {fstype}."
+        ok, output = cls._command(tools[fstype])
+        cls._command(["udevadm", "settle", "--timeout=10"])
+        return ok, output or f"{device} formatted {fstype}."
+
+    @classmethod
     def _do_mount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
         if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
             return False, "Refusing to mount over a system mountpoint."

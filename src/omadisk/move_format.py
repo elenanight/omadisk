@@ -398,6 +398,20 @@ class FormatWorker(QThread):
         self.label = label
 
     def run(self) -> None:
+        from omadisk.privileged import PrivilegedOps
+
+        if PrivilegedOps.session_active():
+            result = PrivilegedOps.format_partition(
+                self.part.path or f"/dev/{self.part.name}", self.fstype, self.label
+            )
+            if result.returncode == 0:
+                self.finished_ok.emit(
+                    f"/dev/{self.part.name} formatted as {self.fstype}"
+                    + (f" labeled {self.label}." if self.label else ".")
+                )
+            else:
+                self.failed.emit("Format failed in helper session.")
+            return
         options = ["auth.no_user_interaction", "b", "false"]
         count = 1
         if self.label:

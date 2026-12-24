@@ -91,6 +91,20 @@ class PrivilegedOps:
             ]
         )
 
+    @classmethod
+    def format_partition(cls, device: str, fstype: str, label: str = ""):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Format partition",
+                    "action": "format_partition",
+                    "device": device,
+                    "fstype": fstype,
+                    "label": label,
+                }
+            ]
+        )
+
     @staticmethod
     def session_active() -> bool:
         return HelperSession.active() is not None
