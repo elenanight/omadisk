@@ -47,7 +47,7 @@ class TestHelperActions:
 
     def test_resize_refuses_non_ext4(self):
         ok, message = PrivilegedHelper._do_resize_filesystem(
-            {"device": "/dev/sdb2", "fstype": "btrfs", "size_bytes": 1}, {}
+            {"device": "/dev/sdb2", "fstype": "xfs", "size_bytes": 1}, {}
         )
         assert not ok and "ext4" in message
 

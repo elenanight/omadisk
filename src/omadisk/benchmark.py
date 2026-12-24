@@ -41,6 +41,10 @@ class BenchmarkWorker(QThread):
         return not self._resume.is_set()
 
     def _open_device(self) -> int:
+        try:
+            return os.open(self.device_path, os.O_RDONLY)
+        except PermissionError:
+            pass
         interface = QDBusInterface(
             "org.freedesktop.UDisks2",
             UDisks.object_path(self.device_path),

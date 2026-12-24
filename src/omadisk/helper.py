@@ -545,6 +545,32 @@ class PrivilegedHelper:
         return ok, output or f"{device} formatted {fstype}."
 
     @classmethod
+    def _do_eject_drive(cls, step: dict, state: dict) -> tuple[bool, str]:
+        drive = step["drive"]
+        for mount in cls._drive_mounts(drive):
+            cls._command(["umount", mount["mountpoint"]])
+        ok, output = cls._command(
+            ["udisksctl", "power-off", "-b", f"/dev/{drive}", "--no-user-interaction"]
+        )
+        return ok, output or f"/dev/{drive} powered off."
+
+    @classmethod
+    def _do_set_label(cls, step: dict, state: dict) -> tuple[bool, str]:
+        device, fstype, label = step["device"], step["fstype"], step["label"]
+        tools = {
+            "ext4": ["e2label", device, label],
+            "btrfs": ["btrfs", "filesystem", "label", device, label],
+            "xfs": ["xfs_admin", "-L", label, device],
+            "vfat": ["fatlabel", device, label],
+            "ntfs": ["ntfslabel", device, label],
+            "exfat": ["exfatlabel", device, label],
+        }
+        if fstype not in tools:
+            return False, f"Helper label does not support {fstype}."
+        ok, output = cls._command(tools[fstype])
+        return ok, output or f"{device} labeled {label}."
+
+    @classmethod
     def _do_mount_device(cls, step: dict, state: dict) -> tuple[bool, str]:
         if step["mountpoint"] in cls.SYSTEM_MOUNTPOINTS:
             return False, "Refusing to mount over a system mountpoint."
@@ -564,8 +590,16 @@ class PrivilegedHelper:
         """ext4 resize with the check resize2fs demands, in-helper."""
         device, fstype = step["device"], step["fstype"]
         size_mib = step["size_bytes"] // (1024 * 1024)
+        if fstype == "btrfs":
+            mountpoint = step.get("mountpoint")
+            if not mountpoint:
+                return False, "btrfs resize needs the filesystem mounted."
+            ok, output = cls._command(
+                ["btrfs", "filesystem", "resize", f"{size_mib}M", mountpoint]
+            )
+            return ok, output or f"btrfs resized to {size_mib} MiB."
         if fstype != "ext4":
-            return False, f"Helper resize supports ext4, not {fstype}."
+            return False, f"Helper resize supports ext4/btrfs, not {fstype}."
         ok, output = cls._command(["e2fsck", "-fy", device])
         # e2fsck exit 1 = errors corrected; treat corrected as ok
         lowered = output.lower()

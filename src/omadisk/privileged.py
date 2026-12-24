@@ -105,6 +105,32 @@ class PrivilegedOps:
             ]
         )
 
+    @classmethod
+    def eject_drive(cls, drive: str):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Eject drive",
+                    "action": "eject_drive",
+                    "drive": drive,
+                }
+            ]
+        )
+
+    @classmethod
+    def set_label(cls, device: str, fstype: str, label: str):
+        return cls.run_plan(
+            [
+                {
+                    "name": "Set label",
+                    "action": "set_label",
+                    "device": device,
+                    "fstype": fstype,
+                    "label": label,
+                }
+            ]
+        )
+
     @staticmethod
     def session_active() -> bool:
         return HelperSession.active() is not None
