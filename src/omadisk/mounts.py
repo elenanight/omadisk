@@ -151,6 +151,16 @@ class MountGuard:
             return "There is no filesystem here to mount."
         return None
 
+    def free_mount_name(self, wanted: str, drives: list | None = None) -> str:
+        """First free variant: /mnt/projects, then projects1, projects2…"""
+        if self.mount_name_refusal(wanted, drives) is None:
+            return wanted
+        for number in range(1, 100):
+            candidate = f"{wanted}{number}"
+            if self.mount_name_refusal(candidate, drives) is None:
+                return candidate
+        return wanted
+
     def mount_name_refusal(
         self, new: str, drives: list | None = None, except_uuid: str | None = None
     ) -> str | None:
@@ -240,7 +250,7 @@ class MountManager:
                 for line in result.stdout.splitlines():
                     try:
                         message = _json.loads(line)["message"]
-                    except (ValueError, KeyError):
+                    except ValueError, KeyError:
                         continue
                 return MountResult(result.returncode == 0, message or "Done.")
         fstab_mount = MountGuard().fstab_mountpoint(part)

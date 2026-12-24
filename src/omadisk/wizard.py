@@ -321,10 +321,13 @@ class WizardDialog(QDialog):
         if mountpoint:
             from omadisk.mounts import MountGuard
 
-            refusal = MountGuard().mount_name_refusal(mountpoint, self.drives)
-            if refusal is not None:
-                self.plot_reason = refusal
-                return None
+            guard = MountGuard()
+            free = guard.free_mount_name(mountpoint, self.drives)
+            if free != mountpoint:
+                mountpoint = free
+                self.mountpoint.blockSignals(True)
+                self.mountpoint.setText(free)
+                self.mountpoint.blockSignals(False)
         layout = DiskLayout(drive_name)
         if layout.table_type == "dos" and layout.size_bytes > 2 * 1024**4:
             return None  # MBR cannot address past 2 TiB
