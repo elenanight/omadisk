@@ -1,5 +1,7 @@
 # omadisk
 
+<p align="center"><img src="packaging/omadisk.svg" width="128" alt="omadisk icon"></p>
+
 [![release](https://img.shields.io/github/v/release/elenanight/omadisk?label=release&color=orange)](https://github.com/elenanight/omadisk/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
