@@ -1,6 +1,6 @@
 # omadisk
 
-[![version](https://img.shields.io/badge/version-0.1.0-orange)](pyproject.toml)
+[![release](https://img.shields.io/github/v/release/elenanight/omadisk?label=release&color=orange)](https://github.com/elenanight/omadisk/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
 [![platform](https://img.shields.io/badge/platform-Omarchy%20%7C%20Arch-lightgrey)](#running-it)
