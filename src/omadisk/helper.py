@@ -308,7 +308,7 @@ class PrivilegedHelper:
                     handle.write(line + "\n")
         device = state.get("device", "")
         occupied = subprocess.run(
-            ["findmnt", "-rn", "-o", "SOURCE", "--target", mountpoint],
+            ["findmnt", "-rn", "-o", "SOURCE", mountpoint],
             capture_output=True,
             text=True,
             check=False,
