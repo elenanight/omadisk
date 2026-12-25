@@ -97,7 +97,6 @@ class TopBar(QToolBar):
     details_toggled = Signal(bool)
     update_check_requested = Signal()
     polkit_install_requested = Signal()
-    benchmark_history_requested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__("Main", parent)
@@ -157,10 +156,8 @@ class TopBar(QToolBar):
         menu_button = QToolButton(self)
         menu_button.setText(Icons.MENU)
         menu_button.setObjectName("topbarGlyph")
-        menu_button.setToolTip("Menu: updates, helper, benchmark history (Alt+M)")
-        menu_button.setAccessibleName(
-            "Menu, updates, helper and benchmark history (Alt+M)"
-        )
+        menu_button.setToolTip("Menu: updates, helper (Alt+M)")
+        menu_button.setAccessibleName("Menu, updates and helper (Alt+M)")
         menu_button.setShortcut("Alt+M")
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
@@ -174,12 +171,8 @@ class TopBar(QToolBar):
             lambda checked=False: self.polkit_install_requested.emit()
         )
         menu.addAction(install_helper)
-        menu.addSeparator()
-        history = QAction("Benchmark history", menu)
-        history.triggered.connect(
-            lambda checked=False: self.benchmark_history_requested.emit()
-        )
-        menu.addAction(history)
+        # Benchmark history lives in the Benchmark overlay, not
+        # here — Elena: it shouldn't be a menu option.
         menu_button.setMenu(menu)
         self.addWidget(menu_button)
         self.menu_button = menu_button

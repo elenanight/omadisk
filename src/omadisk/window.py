@@ -160,7 +160,6 @@ class MainWindow(QMainWindow):
             lambda: self.updates.check_for_updates()
         )
         self.topbar.polkit_install_requested.connect(self.updates.install_polkit)
-        self.topbar.benchmark_history_requested.connect(self._benchmark_history)
         # Quiet startup work, after the window is on screen. The
         # offscreen platform is the test suite: no network, no
         # dialogs there.
@@ -519,15 +518,6 @@ class MainWindow(QMainWindow):
             selected=getattr(self, "selected_part", None),
         )
         self.status.showMessage("Benchmark — pick a path. Esc closes.")
-
-    def _benchmark_history(self) -> None:
-        self.benchmark_overlay.show_over(
-            self.rect(),
-            self._all_partitions(),
-            selected=getattr(self, "selected_part", None),
-            all_devices=True,
-        )
-        self.status.showMessage("Benchmark history. Esc closes.")
 
     def _show_actions(self) -> None:
         # Re-read the selection fresh: mount state may have changed

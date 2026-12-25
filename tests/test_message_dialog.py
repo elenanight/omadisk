@@ -60,15 +60,11 @@ class TestTopBarGlyphs:
         assert refresh_button.accessibleName() == "Refresh drives"
         assert refresh_button.objectName() == "topbarGlyph"
         assert bar.menu_button.text() == Icons.MENU
-        assert bar.menu_button.accessibleName() == (
-            "Menu, updates, helper and benchmark history (Alt+M)"
-        )
+        assert bar.menu_button.accessibleName() == ("Menu, updates and helper (Alt+M)")
         labels = [action.text() for action in bar.menu.actions()]
         assert labels == [
             "Check for updates",
             "Install privileged helper…",
-            "",
-            "Benchmark history",
         ]
         bar.close()
 
@@ -119,26 +115,20 @@ class TestTopBarMnemonics:
 
 
 class TestHamburgerMenu:
-    """Elena: the extra menu should wear a hamburger glyph;
-    benchmark history comes out of it."""
+    """Elena: the extra menu should wear a hamburger glyph,
+    and benchmark history shouldn't be an option in it —
+    history lives in the Benchmark overlay."""
 
     def test_menu_glyph_is_bars_not_ellipsis(self, app):
         assert Icons.MENU == "\uf0c9"  # Font Awesome bars
         bar = TopBar()
         assert bar.menu_button.text() == "\uf0c9"
         assert bar.menu_button.shortcut().toString() == "Alt+M"
-        assert "benchmark history" in bar.menu_button.toolTip()
+        assert "benchmark" not in bar.menu_button.toolTip().lower()
+        assert "benchmark" not in bar.menu_button.accessibleName().lower()
         labels = [action.text() for action in bar.menu.actions()]
-        assert "Benchmark history" in labels
-        opened = []
-        bar.benchmark_history_requested.connect(lambda: opened.append(True))
-        history = next(
-            action
-            for action in bar.menu.actions()
-            if action.text() == "Benchmark history"
-        )
-        history.trigger()
-        assert opened == [True]
+        assert "Benchmark history" not in labels
+        assert not hasattr(bar, "benchmark_history_requested")
         bar.close()
 
 
