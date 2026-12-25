@@ -24,6 +24,7 @@ class TopBar(QToolBar):
     details_toggled = Signal(bool)
     update_check_requested = Signal()
     polkit_install_requested = Signal()
+    benchmark_history_requested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__("Main", parent)
@@ -93,6 +94,12 @@ class TopBar(QToolBar):
             lambda checked=False: self.polkit_install_requested.emit()
         )
         menu.addAction(install_helper)
+        menu.addSeparator()
+        history = QAction("Benchmark history", menu)
+        history.triggered.connect(
+            lambda checked=False: self.benchmark_history_requested.emit()
+        )
+        menu.addAction(history)
         menu_button.setMenu(menu)
         self.addWidget(menu_button)
         self.menu_button = menu_button

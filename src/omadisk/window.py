@@ -156,6 +156,7 @@ class MainWindow(QMainWindow):
             lambda: self.updates.check_for_updates()
         )
         self.topbar.polkit_install_requested.connect(self.updates.install_polkit)
+        self.topbar.benchmark_history_requested.connect(self._benchmark_history)
         # Quiet startup work, after the window is on screen. The
         # offscreen platform is the test suite: no network, no
         # dialogs there.
@@ -495,6 +496,11 @@ class MainWindow(QMainWindow):
     def _benchmark_selected(self) -> None:
         if self.selected_part is not None:
             self.runner.benchmark(self.selected_part)
+
+    def _benchmark_history(self) -> None:
+        from omadisk.health_dialogs import BenchmarkHistoryDialog
+
+        BenchmarkHistoryDialog(self).exec()
 
     def _show_actions(self) -> None:
         # Re-read the selection fresh: mount state may have changed

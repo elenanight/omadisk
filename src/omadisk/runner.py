@@ -15,6 +15,7 @@ from omadisk.chains import ChainRunner
 from omadisk.dialog_buttons import DialogButtons
 from omadisk.dialog_text import DialogText
 from omadisk.drives import Drive, Partition
+from omadisk.history import BenchmarkHistory
 from omadisk.labels import LabelManager
 from omadisk.mounts import (
     DeleteGuard,
@@ -265,6 +266,11 @@ class ActionRunner:
                 part.path or f"/dev/{part.name}", self.parent
             )
             self.benchmark_worker.progress.connect(self.operations.set_progress)
+            self.benchmark_worker.result_ready.connect(
+                lambda device, mbps, mib: BenchmarkHistory().record(
+                    device, part.label or part.name, mbps, mib
+                )
+            )
             self.benchmark_worker.finished_ok.connect(self._benchmark_done)
             self.benchmark_worker.failed.connect(self._benchmark_done)
             self.operations.show_job(f"Benchmarking /dev/{part.name} (read-only)")

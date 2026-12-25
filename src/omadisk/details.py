@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.drives import Drive, Partition
+from omadisk.health_dialogs import BenchmarkHistoryDialog, SmartDetailDialog
+from omadisk.history import BenchmarkHistory
 from omadisk.icons import Icons
 from omadisk.names import DriveNames
 from omadisk.settings import Settings
@@ -75,6 +77,16 @@ class DetailsPane(QWidget):
                 self.form.addRow("Temperature", temp_button)
             if health.power_on_hours is not None:
                 self.form.addRow("Power-on hours", QLabel(f"{health.power_on_hours:,}"))
+            detail_button = QPushButton("SMART detail…")
+            detail_button.setToolTip("Every SMART attribute, verdict first")
+            detail_button.clicked.connect(
+                lambda: SmartDetailDialog(
+                    self,
+                    DriveNames.short(drive),
+                    SmartReader().read_detail(drive.serial),
+                ).exec()
+            )
+            self.form.addRow("", detail_button)
         else:
             self.form.addRow("SMART", QLabel("Not reported by this drive"))
 
@@ -109,6 +121,20 @@ class DetailsPane(QWidget):
             bar.setFormat(f"{part.used_percent} used")
             bar.setProperty("textDark", percent >= 50)
             self.form.addRow("Usage", bar)
+        device = part.path or f"/dev/{part.name}"
+        runs = BenchmarkHistory().runs(device)
+        if runs:
+            latest = runs[0]
+            self.form.addRow(
+                "Benchmark",
+                QLabel(f"{latest.mbps:.0f} MB/s · {latest.when_words}"),
+            )
+            history_button = QPushButton("Benchmark history…")
+            history_button.setToolTip("Recorded runs and trend for this partition")
+            history_button.clicked.connect(
+                lambda: BenchmarkHistoryDialog(self, device=device).exec()
+            )
+            self.form.addRow("", history_button)
 
     def _clear(self) -> None:
         while self.form.rowCount() > 1:
