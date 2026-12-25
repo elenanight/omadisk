@@ -60,10 +60,13 @@ class TestTopBarGlyphs:
         assert refresh_button.accessibleName() == "Refresh drives"
         assert refresh_button.objectName() == "topbarGlyph"
         assert bar.menu_button.text() == Icons.MENU
-        assert bar.menu_button.accessibleName() == ("Menu, updates and helper (Alt+M)")
+        assert bar.menu_button.accessibleName() == (
+            "Menu, updates, release notes and helper (Alt+M)"
+        )
         labels = [action.text() for action in bar.menu.actions()]
         assert labels == [
             "Check for updates",
+            "Release notes",
             "Install privileged helper…",
         ]
         bar.close()

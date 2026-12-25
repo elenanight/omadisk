@@ -96,6 +96,7 @@ class TopBar(QToolBar):
     wizard_requested = Signal()
     details_toggled = Signal(bool)
     update_check_requested = Signal()
+    release_notes_requested = Signal()
     polkit_install_requested = Signal()
 
     def __init__(self, parent=None) -> None:
@@ -156,8 +157,8 @@ class TopBar(QToolBar):
         menu_button = QToolButton(self)
         menu_button.setText(Icons.MENU)
         menu_button.setObjectName("topbarGlyph")
-        menu_button.setToolTip("Menu: updates, helper (Alt+M)")
-        menu_button.setAccessibleName("Menu, updates and helper (Alt+M)")
+        menu_button.setToolTip("Menu: updates, release notes, helper (Alt+M)")
+        menu_button.setAccessibleName("Menu, updates, release notes and helper (Alt+M)")
         menu_button.setShortcut("Alt+M")
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
@@ -166,6 +167,11 @@ class TopBar(QToolBar):
             lambda checked=False: self.update_check_requested.emit()
         )
         menu.addAction(check_updates)
+        release_notes = QAction("Release notes", menu)
+        release_notes.triggered.connect(
+            lambda checked=False: self.release_notes_requested.emit()
+        )
+        menu.addAction(release_notes)
         install_helper = QAction("Install privileged helper…", menu)
         install_helper.triggered.connect(
             lambda checked=False: self.polkit_install_requested.emit()

@@ -28,12 +28,14 @@ class TestReleaseParsing:
                 "tag_name": "v0.1.2",
                 "html_url": "https://example.test/releases/v0.1.2",
                 "name": "omadisk 0.1.2",
+                "body": "## What's new\n\n- Update check",
             }
         )
         assert release is not None
         assert release.version == Version("0.1.2")
         assert release.tag == "v0.1.2"
         assert release.url.endswith("/v0.1.2")
+        assert "Update check" in release.body
 
     def test_missing_tag_is_none(self):
         assert UpdateChecker.parse_release({}) is None
