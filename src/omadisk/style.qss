@@ -209,10 +209,10 @@ QSlider::sub-page:horizontal {
     background: $accent;
     border-radius: 3px;
 }
-#actionsOverlay {
+#actionsOverlay, #benchmarkOverlay {
     background-color: rgba(0, 0, 0, 150);
 }
-#actionsPanel {
+#actionsPanel, #benchmarkPanel {
     background-color: $background;
     border: 1px solid $accent;
     border-radius: 12px;
@@ -396,4 +396,47 @@ QTableWidget::item {
 QTableWidget::item:selected {
 	background-color: $selection;
 	color: $foreground;
+}
+
+QPushButton#smartStatus {
+    border-radius: 6px;
+    padding: 3px 12px;
+    text-align: center;
+    font-weight: bold;
+}
+QPushButton#smartStatus[verdict="passing"] {
+    color: #9ece6a;
+    border: 1px solid #9ece6a;
+}
+QPushButton#smartStatus[verdict="warning"] {
+    color: #e0af68;
+    border: 1px solid #e0af68;
+}
+QPushButton#smartStatus[verdict="failing"] {
+    color: #f7768e;
+    border: 1px solid #f7768e;
+}
+QPushButton#smartStatus:hover, QPushButton#smartStatus:focus {
+    background-color: $selection;
+}
+QComboBox {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+QComboBox:hover, QComboBox:focus {
+    border-color: $accent;
+}
+QComboBox QAbstractItemView {
+    background-color: $lighter_background;
+    color: $foreground;
+    selection-background-color: $selection;
+    selection-color: $foreground;
+    border: 1px solid $muted;
+}
+QCheckBox {
+    color: $foreground;
+    spacing: 6px;
 }

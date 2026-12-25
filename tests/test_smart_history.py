@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from omadisk.health_dialogs import BenchmarkHistoryDialog, SmartDetailDialog
+from omadisk.health_dialogs import SmartDetailDialog
 from omadisk.history import BenchmarkHistory
 from omadisk.smart import (
     SmartAttribute,
@@ -216,20 +216,6 @@ class TestDialogs:
         assert "not reported" in dialog.summary.text()
         dialog.close()
 
-    def test_history_dialog(self, app, tmp_path):
-        history = BenchmarkHistory(tmp_path / "history.json")
-        history.record("/dev/sda1", "Games", 125.0, 2048)
-        dialog = BenchmarkHistoryDialog(None, history)
-        assert dialog.table.rowCount() == 1
-        assert "1 runs" in dialog.summary.text()
-        dialog.close()
-
-    def test_history_dialog_empty(self, app, tmp_path):
-        history = BenchmarkHistory(tmp_path / "history.json")
-        dialog = BenchmarkHistoryDialog(None, history)
-        assert "No benchmark runs" in dialog.summary.text()
-        dialog.close()
-
 
 class TestCliFlags:
     def test_benchmark_history_flag(self, tmp_path, monkeypatch, capsys):
@@ -250,3 +236,59 @@ class TestCliFlags:
 
         assert Cli.run(["benchmark"]) == 1
         assert "--history" in capsys.readouterr().err
+
+    def test_benchmark_history_subcommand_same_output(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        from omadisk.cli import Cli
+
+        path = tmp_path / "history.json"
+        BenchmarkHistory(path).record("/dev/sda1", "Games", 125.0, 2048)
+        monkeypatch.setattr(
+            BenchmarkHistory, "default_path", staticmethod(lambda: path)
+        )
+        assert Cli.run(["benchmark", "history"]) == 0
+        subcommand_out = capsys.readouterr().out
+        assert Cli.run(["benchmark", "--history"]) == 0
+        flag_out = capsys.readouterr().out
+        assert subcommand_out == flag_out
+        assert "125 MB/s" in subcommand_out
+
+    def test_benchmark_history_both_forms_with_device(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        from omadisk.cli import Cli
+        from omadisk.drives import Partition
+
+        path = tmp_path / "history.json"
+        BenchmarkHistory(path).record("/dev/sda1", "Games", 125.0, 2048)
+        BenchmarkHistory(path).record("/dev/nvme0n1p2", "Linux", 900.0, 2048)
+        monkeypatch.setattr(
+            BenchmarkHistory, "default_path", staticmethod(lambda: path)
+        )
+        part = Partition(
+            name="sda1",
+            size="1.8T",
+            fstype="ext4",
+            mountpoint="/mnt/games",
+            path="/dev/sda1",
+            label="Games",
+        )
+        monkeypatch.setattr(Cli, "_find", classmethod(lambda cls, device: (None, part)))
+        assert Cli.run(["benchmark", "history", "sda1"]) == 0
+        subcommand_out = capsys.readouterr().out
+        assert Cli.run(["benchmark", "--history", "sda1"]) == 0
+        flag_out = capsys.readouterr().out
+        assert subcommand_out == flag_out
+        assert "125 MB/s" in subcommand_out
+        assert "900 MB/s" not in subcommand_out
+
+    def test_benchmark_help_shows_both_history_forms(self, capsys):
+        from omadisk.cli import Cli
+
+        with pytest.raises(SystemExit) as exit_info:
+            Cli.run(["benchmark", "--help"])
+        assert exit_info.value.code == 0
+        out = capsys.readouterr().out
+        assert "benchmark history [device]" in out
+        assert "benchmark --history [device]" in out

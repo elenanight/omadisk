@@ -81,16 +81,44 @@ class Cli:
         show = sub.add_parser("show", aliases=["info"], help="show one device")
         show.add_argument("device")
         for verb in ("mount", "unmount", "eject", "smart", "benchmark", "delete"):
-            cmd = sub.add_parser(verb)
             if verb == "benchmark":
-                cmd.add_argument("device", nargs="?", default=None)
+                cmd = sub.add_parser(
+                    verb,
+                    help=(
+                        "benchmark a partition, or show recorded runs: "
+                        "omadisk benchmark history [device] "
+                        "(alias: omadisk benchmark --history [device])"
+                    ),
+                    description=(
+                        "Read-only speed test for one partition. "
+                        "History, both ways: "
+                        "omadisk benchmark history [device] or "
+                        "omadisk benchmark --history [device]."
+                    ),
+                )
+                cmd.add_argument(
+                    "device",
+                    nargs="?",
+                    default=None,
+                    help="partition to benchmark, or 'history'",
+                )
+                cmd.add_argument(
+                    "history_device",
+                    nargs="?",
+                    default=None,
+                    help="device for 'benchmark history [device]'",
+                )
                 cmd.add_argument(
                     "--history",
                     action="store_true",
-                    help="show recorded runs instead of benchmarking",
+                    help=(
+                        "show recorded runs instead of benchmarking "
+                        "(alias of 'benchmark history')"
+                    ),
                 )
-            else:
-                cmd.add_argument("device")
+                continue
+            cmd = sub.add_parser(verb)
+            cmd.add_argument("device")
             if verb == "smart":
                 cmd.add_argument(
                     "--detail",
@@ -377,12 +405,27 @@ class Cli:
         from omadisk.history import BenchmarkHistory
 
         history = BenchmarkHistory()
-        if getattr(args, "history", False):
+        # Both doors, same room: `benchmark history [device]` and
+        # `benchmark --history [device]`.
+        history_mode = getattr(args, "history", False) or args.device == "history"
+        if history_mode:
+            if args.device == "history":
+                device_arg = getattr(args, "history_device", None)
+            else:
+                device_arg = args.device
+                if getattr(args, "history_device", None):
+                    print(
+                        "One device at a time: omadisk benchmark "
+                        "history [device], or omadisk benchmark "
+                        "--history [device]",
+                        file=sys.stderr,
+                    )
+                    return 1
             device = None
-            if args.device:
-                _, part = cls._find(args.device)
+            if device_arg:
+                _, part = cls._find(device_arg)
                 if part is None:
-                    print(f"No such partition: {args.device}", file=sys.stderr)
+                    print(f"No such partition: {device_arg}", file=sys.stderr)
                     return 1
                 device = part.path or f"/dev/{part.name}"
             runs = history.runs(device)
@@ -399,10 +442,19 @@ class Cli:
                     f"{run.mib:,} MiB {run.kind}"
                 )
             return 0
+        if getattr(args, "history_device", None):
+            print(
+                "One device at a time: omadisk benchmark <device>, "
+                "omadisk benchmark history [device], or "
+                "omadisk benchmark --history [device]",
+                file=sys.stderr,
+            )
+            return 1
         if not args.device:
             print(
                 "Which partition? omadisk benchmark <device>, "
-                "or omadisk benchmark --history",
+                "omadisk benchmark history [device], or "
+                "omadisk benchmark --history [device]",
                 file=sys.stderr,
             )
             return 1
