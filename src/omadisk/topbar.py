@@ -2,7 +2,16 @@ from importlib.metadata import version
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
+from PySide6.QtWidgets import (
+    QLabel,
+    QMenu,
+    QSizePolicy,
+    QToolBar,
+    QToolButton,
+    QWidget,
+)
+
+from omadisk.icons import Icons
 
 
 class TopBar(QToolBar):
@@ -13,6 +22,8 @@ class TopBar(QToolBar):
     benchmark_requested = Signal()
     wizard_requested = Signal()
     details_toggled = Signal(bool)
+    update_check_requested = Signal()
+    polkit_install_requested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__("Main", parent)
@@ -65,14 +76,42 @@ class TopBar(QToolBar):
         self.toggle_details.toggled.connect(self.details_toggled.emit)
         self.addAction(self.toggle_details)
 
-        refresh_action = QAction("⟳", self)
+        menu_button = QToolButton(self)
+        menu_button.setText(Icons.MENU)
+        menu_button.setObjectName("topbarGlyph")
+        menu_button.setToolTip("Updates and helper")
+        menu_button.setAccessibleName("Updates and helper menu")
+        menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(menu_button)
+        check_updates = QAction("Check for updates", menu)
+        check_updates.triggered.connect(
+            lambda checked=False: self.update_check_requested.emit()
+        )
+        menu.addAction(check_updates)
+        install_helper = QAction("Install privileged helper…", menu)
+        install_helper.triggered.connect(
+            lambda checked=False: self.polkit_install_requested.emit()
+        )
+        menu.addAction(install_helper)
+        menu_button.setMenu(menu)
+        self.addWidget(menu_button)
+        self.menu_button = menu_button
+        self.menu = menu
+
+        refresh_action = QAction(Icons.REFRESH, self)
         refresh_action.setToolTip("Refresh (F5)")
+        refresh_action.setStatusTip("Refresh drives (F5)")
         refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         refresh_action.triggered.connect(
             lambda checked=False: self.refresh_requested.emit()
         )
         self.addAction(refresh_action)
         self.refresh_action = refresh_action
+        refresh_button = self.widgetForAction(refresh_action)
+        if refresh_button is not None:
+            refresh_button.setObjectName("topbarGlyph")
+            refresh_button.setAccessibleName("Refresh drives")
+            refresh_button.setToolTip("Refresh (F5)")
 
     def _spacer(self) -> QWidget:
         spacer = QWidget()

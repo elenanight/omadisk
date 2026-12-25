@@ -2,10 +2,35 @@
 
 Thanks for looking at omadisk.
 
+## Branches and releases
+
+Two long-lived branches, with different jobs:
+
+- `main` is released code only. It always matches the latest
+  published release tag. Nobody pulling `main` gets unreleased
+  code.
+- `dev` is the next release in progress. It is always one step
+  ahead of `main` and may carry unfinished work. Installing
+  from `dev` is at your own risk.
+
+The flow:
+
+1. Work on a short-lived feature or fix branch, never directly
+   on `main`. Pull requests target `dev`.
+2. Merge to `dev` and test. The suite must be all green on
+   `dev` before a release is drafted.
+3. The version bump lands on `dev` as part of release prep.
+4. The release is cut and drafted from `dev`, then published by
+   the maintainer. Only the maintainer publishes releases.
+5. Only after publishing does `main` update: `dev` merges to
+   `main` and both branches are pushed, back in sync until the
+   next round of work puts `dev` ahead again.
+
+Hotfixes branch from `main`, ship as a patch release, and merge
+back to `dev` so the fix is never lost.
+
 ## Ground rules
 
-- Work on a branch, never directly on `main`.
-- Flow: branch -> `dev` -> test -> `main`.
 - Conventional Commits messages.
 - New Python code is class-based and modular by cohesion.
 - Guards decide, executors act, the UI explains. Every refusal
@@ -21,5 +46,5 @@ Thanks for looking at omadisk.
 
 ## Pull requests
 
-Say what changed, why, and how you tested it. Keep one change
-per pull request.
+Target `dev`. Say what changed, why, and how you tested it.
+Keep one change per pull request.
