@@ -32,6 +32,7 @@ from omadisk.names import DriveNames
 from omadisk.operations import OperationsStrip
 from omadisk.runner import ActionRunner
 from omadisk.topbar import TopBar
+from omadisk.update_ui import UpdateBanner, UpdateController
 from omadisk.viewport import Viewport
 from omadisk.watcher import DriveWatcher
 
@@ -107,7 +108,14 @@ class MainWindow(QMainWindow):
         self.splitter.setStretchFactor(1, 2)
         self.splitter.setCollapsible(0, False)
         self.splitter.setCollapsible(1, False)
-        self.setCentralWidget(self.splitter)
+        self.update_banner = UpdateBanner()
+        central = QWidget()
+        central_layout = QVBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.setSpacing(0)
+        central_layout.addWidget(self.update_banner)
+        central_layout.addWidget(self.splitter, 1)
+        self.setCentralWidget(central)
 
         width = self.width()
         self.splitter.setSizes([width * 3 // 4, width // 4])
@@ -140,6 +148,21 @@ class MainWindow(QMainWindow):
             lambda: self.operations.setVisible(not self.operations.isVisible())
         )
         self.addAction(toggle_ops)
+
+        self.updates = UpdateController(
+            self, self.update_banner, self.status.showMessage
+        )
+        self.topbar.update_check_requested.connect(
+            lambda: self.updates.check_for_updates()
+        )
+        self.topbar.polkit_install_requested.connect(self.updates.install_polkit)
+        # Quiet startup work, after the window is on screen. The
+        # offscreen platform is the test suite: no network, no
+        # dialogs there.
+        from PySide6.QtWidgets import QApplication
+
+        if QApplication.platformName() != "offscreen":
+            QTimer.singleShot(800, self.updates.startup)
 
         toggle_keybinds = QAction("Keybinds", self)
         toggle_keybinds.setShortcuts(["Alt+K", "?"])

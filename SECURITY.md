@@ -29,8 +29,16 @@ Only the latest release is supported. Fixes land there first.
 - fstab edits are backed up before every write.
 - Drive serials and partition UUIDs are read fresh from the
   system into memory and shown in the details view. omadisk
-  keeps no database, log, or config copy of them, and makes
-  no network calls. The one place a UUID is written is
+  keeps no database, log, or config copy of them. The one
+  place a UUID is written is
   /etc/fstab (with its backup), only when you ask for a
   permanent mount. Helper plans travel over stdin, never on
   a command line.
+- One network call exists: on GUI startup, and when you run
+  `omadisk update`, omadisk asks GitHub for the latest
+  release record (api.github.com, plain GET, version string in
+  the User-Agent). No telemetry, no identifiers, nothing about
+  the machine or its drives. Offline, it stays silent. Upgrading
+  only happens when you click Upgrade and confirm; the first-run
+  helper install likewise waits for your approval and one pkexec
+  authorization.
