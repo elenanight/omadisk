@@ -1,17 +1,84 @@
 from importlib.metadata import version
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QColor, QFontMetrics, QKeySequence
 from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QSizePolicy,
+    QStyle,
+    QStyleOptionToolButton,
+    QStylePainter,
     QToolBar,
     QToolButton,
     QWidget,
 )
 
 from omadisk.icons import Icons
+from omadisk.theme import Theme
+
+
+class MnemonicToolButton(QToolButton):
+    """Top-bar button, old-days style: the Alt-key letter wears
+    the accent color and an underline, so the keybind is visible
+    in the label itself. The QAction keeps the plain text, the
+    shortcut, and the checked/enabled state; this only paints.
+    """
+
+    def __init__(self, action: QAction, mnemonic: str, theme: Theme) -> None:
+        super().__init__()
+        self.setDefaultAction(action)
+        self.label = action.text()
+        self.mnemonic = mnemonic.upper()
+        self.mnemonic_index = self.label.upper().index(self.mnemonic)
+        self._theme = theme
+        shortcut = action.shortcut().toString()
+        self.setAccessibleName(f"{self.label} ({shortcut})")
+        if not action.toolTip() or shortcut not in action.toolTip():
+            action.setToolTip(f"{self.label} ({shortcut})")
+
+    def paintEvent(self, event) -> None:
+        option = QStyleOptionToolButton()
+        option.initFrom(self)
+        option.text = ""
+        option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonTextOnly
+        painter = QStylePainter(self)
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, option)
+        rect = self.rect()
+        font = self.font()
+        metrics = QFontMetrics(font)
+        before = self.label[: self.mnemonic_index]
+        letter = self.label[self.mnemonic_index]
+        after = self.label[self.mnemonic_index + 1 :]
+        width = metrics.horizontalAdvance(self.label)
+        x = rect.x() + max(0, (rect.width() - width) // 2)
+        baseline = (
+            rect.y() + (rect.height() + metrics.ascent() - metrics.descent()) // 2
+        )
+        if not self.isEnabled():
+            plain = accent = QColor(self._theme.muted)
+        elif self.isChecked():
+            # Checked buttons sit on the accent; the letter keeps
+            # its underline and goes dark with the rest.
+            plain = accent = QColor(self._theme.dark_background)
+        else:
+            plain = QColor(self._theme.foreground)
+            accent = QColor(self._theme.accent)
+        painter.setFont(font)
+        painter.setPen(plain)
+        painter.drawText(x, baseline, before)
+        x += metrics.horizontalAdvance(before)
+        letter_font = self.font()
+        letter_font.setUnderline(True)
+        letter_font.setBold(True)
+        painter.setFont(letter_font)
+        painter.setPen(accent)
+        painter.drawText(x, baseline, letter)
+        x += metrics.horizontalAdvance(letter)
+        painter.setFont(font)
+        painter.setPen(plain)
+        painter.drawText(x, baseline, after)
+        painter.end()
 
 
 class TopBar(QToolBar):
@@ -40,13 +107,17 @@ class TopBar(QToolBar):
         self.addWidget(title_label)
         self.addWidget(self._spacer())
 
+        self._theme = Theme.load()
+        self.mnemonic_buttons: dict[str, MnemonicToolButton] = {}
+
         self.actions_button = QAction("Actions", self)
         self.actions_button.setShortcut("Alt+A")
         self.actions_button.setEnabled(False)
+        self.actions_button.setToolTip("Actions for the selection (Alt+A)")
         self.actions_button.triggered.connect(
             lambda checked=False: self.actions_requested.emit()
         )
-        self.addAction(self.actions_button)
+        self._add_mnemonic(self.actions_button, "A")
 
         wizard_button = QAction("Wizard", self)
         wizard_button.setShortcut("Alt+W")
@@ -54,18 +125,18 @@ class TopBar(QToolBar):
         wizard_button.triggered.connect(
             lambda checked=False: self.wizard_requested.emit()
         )
-        self.addAction(wizard_button)
+        self.wizard_button = wizard_button
+        self._add_mnemonic(wizard_button, "W")
 
         self.benchmark_button = QAction("Benchmark", self)
         self.benchmark_button.setShortcut("Alt+B")
-        self.benchmark_button.setEnabled(False)
         self.benchmark_button.setToolTip(
-            "Read-only speed test. Nothing is written. (Alt+B)"
+            "Pick a path, run a read-only speed test, see history. (Alt+B)"
         )
         self.benchmark_button.triggered.connect(
             lambda checked=False: self.benchmark_requested.emit()
         )
-        self.addAction(self.benchmark_button)
+        self._add_mnemonic(self.benchmark_button, "B")
 
         self.addWidget(self._spacer())
 
@@ -75,13 +146,14 @@ class TopBar(QToolBar):
         self.toggle_details.setChecked(True)
         self.toggle_details.setToolTip("Toggle details pane (Alt+D)")
         self.toggle_details.toggled.connect(self.details_toggled.emit)
-        self.addAction(self.toggle_details)
+        self._add_mnemonic(self.toggle_details, "D")
 
         menu_button = QToolButton(self)
         menu_button.setText(Icons.MENU)
         menu_button.setObjectName("topbarGlyph")
-        menu_button.setToolTip("Updates and helper")
-        menu_button.setAccessibleName("Updates and helper menu")
+        menu_button.setToolTip("Updates and helper (Alt+M)")
+        menu_button.setAccessibleName("Updates and helper menu (Alt+M)")
+        menu_button.setShortcut("Alt+M")
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
         check_updates = QAction("Check for updates", menu)
@@ -120,6 +192,11 @@ class TopBar(QToolBar):
             refresh_button.setAccessibleName("Refresh drives")
             refresh_button.setToolTip("Refresh (F5)")
 
+    def _add_mnemonic(self, action: QAction, letter: str) -> None:
+        button = MnemonicToolButton(action, letter, self._theme)
+        self.mnemonic_buttons[letter] = button
+        self.addWidget(button)
+
     def _spacer(self) -> QWidget:
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -127,7 +204,8 @@ class TopBar(QToolBar):
 
     def set_actions_enabled(self, enabled: bool) -> None:
         self.actions_button.setEnabled(enabled)
-        self.benchmark_button.setEnabled(enabled)
+        # Benchmark stays live: its overlay carries the path picker,
+        # so it never needs a selection first.
 
     def set_details_checked(self, checked: bool) -> None:
         self.toggle_details.blockSignals(True)

@@ -30,7 +30,8 @@ detail view and benchmark history. What works today:
   (LUKS containers show their unlocked filesystem inside)
 - Friendly drive names — Seagate HDD, USB drive, 512GB SSD —
   with the full model kept in the details pane
-- SMART health at a glance, °C/°F toggle that persists, plus a
+- SMART health at a glance, °C/°F toggle that persists; the
+  Passing / Warning / Failing status is a button that opens the
   SMART detail view: every attribute in plain words, verdict first
   (SATA and NVMe, through udisks2)
 - Auto-refresh when drives appear or vanish; newly plugged
@@ -67,9 +68,11 @@ detail view and benchmark history. What works today:
 - One universal mount name check everywhere a mount point is
   named — wizard, actions, helper: a name already used in
   fstab or live-mounted by another drive is refused by name
-- Read-only benchmark with pause, resume, and cancel; every run
-  lands in benchmark history with a trend line (device and label
-  only — never serials or UUIDs)
+- Benchmark button opens an overlay: pick a path, run the
+  read-only test (pause, resume, cancel), and see benchmark
+  history with a trend line in the same place; a partition's
+  details show its last result (device and label only in
+  history — never serials or UUIDs)
 
 <table>
   <tr>
@@ -182,7 +185,8 @@ omadisk eject sdc            # unmounts first, then powers off
 omadisk smart sda            # health, temperature (alias: health)
 omadisk smart sda --detail   # every SMART attribute, verdict first
 omadisk benchmark sda1       # read-only speed test (alias: bench)
-omadisk benchmark --history  # recorded runs and trend
+omadisk benchmark history    # recorded runs and trend
+omadisk benchmark --history  # same, alias form
 omadisk rename sdc1 Test     # alias: label
 omadisk resize sdc1 0.2      # new size in GiB
 omadisk create partition usb 50gb Games

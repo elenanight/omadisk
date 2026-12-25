@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from omadisk.history import BenchmarkHistory
 from omadisk.icons import Icons
 from omadisk.smart import SmartReport
 
@@ -135,46 +134,6 @@ class SmartDetailDialog(_HealthDialog):
             ["Attribute", "Value", "Worst", "Threshold", "Raw", "Status"],
             rows,
         )
-
-
-class BenchmarkHistoryDialog(_HealthDialog):
-    """Recorded benchmark runs, newest first, with a trend line."""
-
-    def __init__(
-        self,
-        parent: QWidget | None,
-        history: BenchmarkHistory | None = None,
-        device: str | None = None,
-    ) -> None:
-        title = f"Benchmark history — {device}" if device else "Benchmark history"
-        super().__init__(parent, title)
-        history = history or BenchmarkHistory()
-        runs = history.runs(device)
-        if device:
-            self.summary.setText(BenchmarkHistory.trend_words(runs))
-        elif runs:
-            devices = sorted({run.device for run in runs})
-            self.summary.setText(
-                f"{len(runs)} runs across {len(devices)} devices. "
-                "Newest first. History keeps device, label, date, "
-                "and speed — never serials or UUIDs."
-            )
-        else:
-            self.summary.setText(
-                "No benchmark runs recorded yet. "
-                "Run Benchmark on a partition and it lands here."
-            )
-        rows = [
-            [
-                run.name or run.device,
-                run.device,
-                run.when_words,
-                f"{run.mbps:.0f} MB/s",
-                f"{run.mib:,} MiB {run.kind}",
-            ]
-            for run in runs
-        ]
-        self._fill(["Name", "Device", "When", "Speed", "Sample"], rows)
 
 
 def _number(value: int | None) -> str:
