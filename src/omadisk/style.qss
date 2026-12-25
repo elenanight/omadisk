@@ -2,6 +2,9 @@ QMainWindow, QWidget {
 	background-color: $background;
 	color: $foreground;
 }
+QLabel {
+	background: transparent;
+}
 QTreeWidget {
 	background-color: $dark_background;
 	color: $foreground;
@@ -279,6 +282,10 @@ QDialog {
     border-bottom: 1px solid $accent;
     padding: 6px 10px;
 }
+#updateBanner QLabel {
+    background: transparent;
+    color: $foreground;
+}
 #dialogOk {
     background-color: $accent;
     color: $dark_background;
@@ -442,6 +449,7 @@ QComboBox QAbstractItemView {
     border: 1px solid $muted;
 }
 QCheckBox {
+    background: transparent;
     color: $foreground;
     spacing: 10px;
     padding: 6px 12px 6px 8px;
