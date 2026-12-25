@@ -51,15 +51,15 @@ class TestBenchmarkOverlay:
         assert overlay.chosen_partition().name == "nvme0n1p2"
         assert "Linux" in overlay.path_box.currentText()
         assert "/dev/nvme0n1p2" in overlay.path_box.currentText()
-        # History follows the chosen path only.
-        assert overlay.table.rowCount() == 1
-        assert overlay.table.item(0, 1).text() == "/dev/nvme0n1p2"
-        # All devices widens the same table.
-        overlay.all_devices.setChecked(True)
+        # All devices starts checked: history shows every device.
+        assert overlay.all_devices.isChecked()
         assert overlay.table.rowCount() == 2
         assert "2 runs across 2 devices" in overlay.summary.text()
-        # Switching path re-filters.
+        # Unchecking narrows to the chosen path only.
         overlay.all_devices.setChecked(False)
+        assert overlay.table.rowCount() == 1
+        assert overlay.table.item(0, 1).text() == "/dev/nvme0n1p2"
+        # Switching path re-filters.
         overlay.path_box.setCurrentIndex(0)
         assert overlay.table.rowCount() == 1
         assert overlay.table.item(0, 1).text() == "/dev/sda1"
@@ -121,8 +121,9 @@ class TestCheckboxVisibility:
         )
         assert check.width() > 100
         assert check.height() >= 38
-        check.click()
         assert check.isChecked()
+        check.click()
+        assert not check.isChecked()
         overlay.close()
         host.close()
 
