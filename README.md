@@ -85,11 +85,18 @@ What works today:
 <table>
   <tr>
     <td align="center"><img src="docs/actions.png" width="360" alt="Actions overlay"><br><sub>Actions overlay</sub></td>
-    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
+    <td align="center"><img src="docs/menu.png" width="360" alt="Top-bar menu"><br><sub>Top-bar menu — updates, release notes, helper</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
     <td align="center"><img src="docs/wizard_2.png" width="360" alt="Wizard drive choice"><br><sub>Wizard — choose a drive</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/wizard_3.png" width="360" alt="Wizard details"><br><sub>Wizard — the details</sub></td>
+    <td align="center"><img src="docs/smart.png" width="360" alt="SMART detail view"><br><sub>SMART detail — verdict first, every attribute in plain words</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/benchmark.png" width="360" alt="Benchmark overlay"><br><sub>Benchmark — read-only test, history with trend</sub></td>
   </tr>
 </table>
 
