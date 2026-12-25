@@ -62,9 +62,14 @@ QToolButton:hover {
     color: $foreground;
 }
 QToolButton:checked {
-    background: $accent;
-    color: $dark_background;
-    border: 1px solid $accent;
+    background: $checked_background;
+    color: $on_checked;
+    border: 1px solid $checked_background;
+}
+QToolButton:checked:hover {
+    background: $checked_background;
+    color: $on_checked;
+    border: 1px solid $foreground;
 }
 QToolButton:pressed {
     background: $selection;
@@ -438,5 +443,41 @@ QComboBox QAbstractItemView {
 }
 QCheckBox {
     color: $foreground;
-    spacing: 6px;
+    spacing: 10px;
+    padding: 6px 12px 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    min-height: 26px;
+}
+QCheckBox:hover {
+    background-color: $lighter_background;
+    border-color: $muted;
+}
+QCheckBox:focus {
+    background-color: $selection;
+    border-color: $accent;
+    outline: none;
+}
+QCheckBox:disabled {
+    color: $muted;
+}
+QCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+    border: 2px solid $light_foreground;
+    border-radius: 4px;
+    background-color: $dark_background;
+}
+QCheckBox::indicator:hover {
+    border-color: $accent;
+    background-color: $lighter_background;
+}
+QCheckBox::indicator:checked {
+    background-color: $accent;
+    border-color: $accent;
+    image: url($checkbox_tick);
+}
+QCheckBox::indicator:disabled {
+    border-color: $muted;
+    background-color: $background;
 }

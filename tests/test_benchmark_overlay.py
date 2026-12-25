@@ -3,7 +3,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 
 from omadisk import details as details_module
@@ -97,6 +97,47 @@ class TestBenchmarkOverlay:
         assert overlay.no_paths.isVisible()
         overlay.close()
         host.close()
+
+
+class TestCheckboxVisibility:
+    """Elena, live-testing 0.1.3: the All devices checkbox click
+    area was not easy to see on the dark theme."""
+
+    def test_all_devices_is_a_roomy_named_target(self, app, tmp_path):
+        host = QWidget()
+        overlay = BenchmarkOverlay(host)
+        check = overlay.all_devices
+        assert check.objectName() == "allDevicesCheck"
+        assert check.accessibleName() == "Show history for all devices"
+        assert "every device" in check.toolTip()
+        assert check.cursor().shape() == Qt.CursorShape.PointingHandCursor
+        assert check.minimumHeight() >= 38
+        # Label is part of the click target: the whole widget is
+        # wider than the indicator alone and toggles by click.
+        overlay.show_over(
+            QRect(0, 0, 1100, 640),
+            [partition()],
+            history=BenchmarkHistory(tmp_path / "history.json"),
+        )
+        assert check.width() > 100
+        assert check.height() >= 38
+        check.click()
+        assert check.isChecked()
+        overlay.close()
+        host.close()
+
+    def test_shared_checkbox_skin_is_visible_on_dark(self, app):
+        sheet = Theme().stylesheet()
+        # Big indicator, bright border, accent fill + tick checked,
+        # hover and focus states all skinned in the shared sheet
+        # (covers the wizard fstab checkbox too).
+        assert "QCheckBox::indicator" in sheet
+        assert "width: 20px" in sheet
+        assert "height: 20px" in sheet
+        assert "QCheckBox::indicator:checked" in sheet
+        assert "QCheckBox:hover" in sheet
+        assert "QCheckBox:focus" in sheet
+        assert Theme().accent in sheet
 
 
 class TestTopBarBenchmark:
