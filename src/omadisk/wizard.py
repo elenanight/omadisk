@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from omadisk.chains import Chain, ChainStep
 from omadisk.drives import DriveReader
+from omadisk.icons import Icons
 from omadisk.move_format import DiskLayout
 from omadisk.names import DriveNames
 
@@ -93,8 +94,10 @@ class WizardDialog(QDialog):
         drive_header = QHBoxLayout()
         drive_header.addWidget(QLabel("Step 2 of 4 — On which drive?"))
         drive_header.addStretch()
-        refresh = QPushButton("⟳")
+        refresh = QPushButton(Icons.REFRESH)
+        refresh.setObjectName("topbarGlyph")
         refresh.setToolTip("Refresh drives")
+        refresh.setAccessibleName("Refresh drives")
         refresh.setFixedWidth(36)
         refresh.clicked.connect(self._refresh_drives)
         drive_header.addWidget(refresh)

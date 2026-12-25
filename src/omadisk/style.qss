@@ -73,6 +73,44 @@ QToolButton:disabled {
     color: $muted;
     border: 1px solid transparent;
 }
+QToolButton#topbarGlyph {
+    font-size: 16px;
+    padding: 3px 8px;
+    min-width: 20px;
+}
+QToolButton#topbarGlyph:focus {
+    border: 1px solid $accent;
+    color: $accent;
+}
+QToolButton#topbarGlyph::menu-indicator {
+    image: none;
+    width: 0;
+}
+QMenu {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 8px;
+    padding: 6px;
+}
+QMenu::item {
+    background: transparent;
+    color: $foreground;
+    border-radius: 5px;
+    padding: 7px 30px 7px 12px;
+}
+QMenu::item:selected {
+    background-color: $accent;
+    color: $dark_background;
+}
+QMenu::item:disabled {
+    color: $muted;
+}
+QMenu::separator {
+    height: 1px;
+    background-color: $muted;
+    margin: 5px 8px;
+}
 QStatusBar {
 	background-color: $dark_background;
 	color: $accent;
@@ -212,6 +250,30 @@ QSlider::sub-page:horizontal {
     padding: 0 4px 4px 4px;
 }
 
+QDialog {
+    background-color: $background;
+    color: $foreground;
+}
+#dialogGlyph {
+    color: $accent;
+    font-size: 34px;
+    padding-top: 2px;
+}
+#dialogTitle {
+    color: $foreground;
+    font-size: 15px;
+    font-weight: bold;
+}
+#dialogBody {
+    color: $foreground;
+    font-size: 13px;
+}
+#updateBanner {
+    background-color: $lighter_background;
+    border: none;
+    border-bottom: 1px solid $accent;
+    padding: 6px 10px;
+}
 #dialogOk {
     background-color: $accent;
     color: $dark_background;
@@ -219,11 +281,16 @@ QSlider::sub-page:horizontal {
     border-radius: 6px;
     padding: 6px 18px;
     font-weight: bold;
+    text-align: center;
+    min-width: 84px;
 }
 #dialogOk:hover {
     background-color: $selection;
     color: $foreground;
     border-color: $accent;
+}
+#dialogOk:focus {
+    border: 2px solid $foreground;
 }
 #dialogCancel {
     background-color: $lighter_background;
@@ -231,9 +298,15 @@ QSlider::sub-page:horizontal {
     border: 1px solid $muted;
     border-radius: 6px;
     padding: 6px 18px;
+    text-align: center;
+    min-width: 84px;
 }
 #dialogCancel:hover {
     border-color: $accent;
+    color: $accent;
+}
+#dialogCancel:focus {
+    border: 2px solid $accent;
     color: $accent;
 }
 

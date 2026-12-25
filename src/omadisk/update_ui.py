@@ -5,12 +5,11 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
-    QProgressDialog,
     QPushButton,
     QWidget,
 )
 
+from omadisk.message_dialog import MessageDialog
 from omadisk.polkit_setup import PolkitSetup
 from omadisk.settings import Settings
 from omadisk.updates import Release, UpdateChecker, Upgrader
@@ -41,12 +40,16 @@ class UpdateBanner(QFrame):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setObjectName("updateBanner")
         self.label = QLabel("")
         self.label.setWordWrap(True)
         self.upgrade_button = QPushButton("Upgrade")
+        self.upgrade_button.setObjectName("dialogOk")
         self.upgrade_button.clicked.connect(self.upgrade_clicked.emit)
         self.notes_button = QPushButton("Release notes")
+        self.notes_button.setObjectName("dialogCancel")
         self.dismiss_button = QPushButton("Dismiss")
+        self.dismiss_button.setObjectName("dialogCancel")
         self.dismiss_button.clicked.connect(self._dismiss)
         layout = QHBoxLayout(self)
         layout.addWidget(self.label, 1)
@@ -144,31 +147,27 @@ class UpdateController:
             return
         plan = self.upgrader.plan(release)
         if plan.refusal is not None:
-            QMessageBox.information(self.window, "Upgrade", plan.refusal)
+            MessageDialog.inform(self.window, "Upgrade", plan.refusal)
             return
-        answer = QMessageBox.question(
+        if not MessageDialog.confirm(
             self.window,
             f"Upgrade to omadisk {release.version}?",
             plan.explanation,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+            confirm_text="Upgrade",
+        ):
             return
-        progress = QProgressDialog(
-            f"Upgrading to omadisk {release.version}…",
-            "",
-            0,
-            0,
+        progress = MessageDialog.progress(
             self.window,
+            f"Upgrading to omadisk {release.version}",
+            "Working. The installed version stays put until the new one is ready.",
         )
-        progress.setCancelButton(None)
-        progress.show()
 
         def done(result) -> None:
             progress.close()
             ok, message = result
             if ok:
                 self.banner.setVisible(False)
-            QMessageBox.information(self.window, "Upgrade", message)
+            MessageDialog.inform(self.window, "Upgrade", message)
             self.show_message(message)
 
         self._start(lambda: self.upgrader.execute(plan), done)
@@ -178,15 +177,15 @@ class UpdateController:
     def offer_polkit_install(self) -> None:
         if self.polkit.is_installed() or self.settings.polkit_declined:
             return
-        answer = QMessageBox.question(
+        if not MessageDialog.confirm(
             self.window,
             "Install the privileged helper?",
             "Queued disk operations can take one password for the "
             "whole run instead of one per job. That needs the "
             "omadisk polkit policy and helper installed once, with "
-            "administrator approval. Install it now?",
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+            "administrator approval.",
+            confirm_text="Install",
+        ):
             self.settings.polkit_declined = True
             self.settings.save()
             self.show_message(
@@ -199,16 +198,17 @@ class UpdateController:
         if self.polkit.is_installed():
             self.show_message("Privileged helper is already installed.")
             return
-        progress = QProgressDialog(
-            "Installing the privileged helper…", "", 0, 0, self.window
+        progress = MessageDialog.progress(
+            self.window,
+            "Installing the privileged helper",
+            "One administrator approval, then queued operations "
+            "take one password for the whole run.",
         )
-        progress.setCancelButton(None)
-        progress.show()
 
         def done(result) -> None:
             progress.close()
             _ok, message = result
-            QMessageBox.information(self.window, "Privileged helper", message)
+            MessageDialog.inform(self.window, "Privileged helper", message)
             self.show_message(message)
 
         self._start(self.polkit.install, done)
