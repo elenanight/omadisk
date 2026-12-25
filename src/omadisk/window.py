@@ -160,6 +160,8 @@ class MainWindow(QMainWindow):
             lambda: self.updates.check_for_updates()
         )
         self.topbar.polkit_install_requested.connect(self.updates.install_polkit)
+        self.topbar.release_notes_requested.connect(self.updates.show_release_notes)
+        self.updates.runner = self.runner
         # Quiet startup work, after the window is on screen. The
         # offscreen platform is the test suite: no network, no
         # dialogs there.

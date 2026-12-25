@@ -60,10 +60,13 @@ class TestTopBarGlyphs:
         assert refresh_button.accessibleName() == "Refresh drives"
         assert refresh_button.objectName() == "topbarGlyph"
         assert bar.menu_button.text() == Icons.MENU
-        assert bar.menu_button.accessibleName() == ("Menu, updates and helper (Alt+M)")
+        assert bar.menu_button.accessibleName() == (
+            "Menu, updates, release notes and helper (Alt+M)"
+        )
         labels = [action.text() for action in bar.menu.actions()]
         assert labels == [
             "Check for updates",
+            "Release notes",
             "Install privileged helper…",
         ]
         bar.close()
@@ -199,3 +202,12 @@ class TestThemeContrast:
         assert theme.on_checked in sheet
         assert "$checked_background" not in sheet
         assert "$on_checked" not in sheet
+
+    def test_labels_have_no_highlight_background(self):
+        # Banner/dialog text sits on its panel, not a painted rectangle:
+        # the global QWidget background must not fill labels.
+        sheet = Theme().stylesheet()
+        assert "QLabel {" in sheet
+        assert "#updateBanner QLabel {" in sheet
+        banner_rule = sheet.split("#updateBanner QLabel {", 1)[1].split("}", 1)[0]
+        assert "background: transparent" in banner_rule

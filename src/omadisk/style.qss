@@ -2,6 +2,9 @@ QMainWindow, QWidget {
 	background-color: $background;
 	color: $foreground;
 }
+QLabel {
+	background: transparent;
+}
 QTreeWidget {
 	background-color: $dark_background;
 	color: $foreground;
@@ -273,11 +276,29 @@ QDialog {
     color: $foreground;
     font-size: 13px;
 }
+#countdownNumber {
+    color: $accent;
+    font-size: 64px;
+    font-weight: bold;
+    background: transparent;
+}
+#releaseNotesBody {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+}
 #updateBanner {
     background-color: $lighter_background;
     border: none;
     border-bottom: 1px solid $accent;
     padding: 6px 10px;
+}
+#updateBanner QLabel {
+    background: transparent;
+    color: $foreground;
 }
 #dialogOk {
     background-color: $accent;
@@ -442,6 +463,7 @@ QComboBox QAbstractItemView {
     border: 1px solid $muted;
 }
 QCheckBox {
+    background: transparent;
     color: $foreground;
     spacing: 10px;
     padding: 6px 12px 6px 8px;

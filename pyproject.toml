@@ -1,6 +1,6 @@
 [project]
 name = "omadisk"
-version = "0.1.3"
+version = "0.1.4"
 description = "Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails"
 readme = "README.md"
 authors = [{ name = "Elena Burt" }]

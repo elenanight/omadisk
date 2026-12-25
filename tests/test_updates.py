@@ -28,12 +28,14 @@ class TestReleaseParsing:
                 "tag_name": "v0.1.2",
                 "html_url": "https://example.test/releases/v0.1.2",
                 "name": "omadisk 0.1.2",
+                "body": "## What's new\n\n- Update check",
             }
         )
         assert release is not None
         assert release.version == Version("0.1.2")
         assert release.tag == "v0.1.2"
         assert release.url.endswith("/v0.1.2")
+        assert "Update check" in release.body
 
     def test_missing_tag_is_none(self):
         assert UpdateChecker.parse_release({}) is None
@@ -215,6 +217,54 @@ class TestPolkitSetup:
         ok, message = self._setup(tmp_path, run=run).install()
         assert not ok
         assert "not given" in message
+
+    def _setup_pair(self, tmp_path, run=None) -> PolkitSetup:
+        """Setup with the app package and the install target apart,
+        so a fresh "install" can be staged file for file."""
+        package_dir = tmp_path / "app" / "omadisk"
+        package_dir.mkdir(parents=True)
+        (package_dir / "helper.py").write_text("helper code\n")
+        (package_dir / "drives.py").write_text("drives code\n")
+        (package_dir / "style.qss").write_text("qss\n")
+        return PolkitSetup(
+            policy_path=tmp_path / "installed" / "org.omadisk.policy",
+            helper_path=tmp_path / "installed" / "omadisk-helper",
+            package_path=tmp_path / "installed" / "omadisk",
+            package_dir=package_dir,
+            run=run,
+        )
+
+    def _install_fresh(self, setup: PolkitSetup) -> None:
+        setup.policy_path.parent.mkdir(parents=True, exist_ok=True)
+        setup.policy_path.write_text(PolkitSetup.POLICY_TEXT)
+        setup.helper_path.write_text(PolkitSetup.HELPER_TEXT)
+        setup.helper_path.chmod(0o755)
+        setup.package_path.mkdir(parents=True, exist_ok=True)
+        for item in setup.package_dir.iterdir():
+            (setup.package_path / item.name).write_bytes(item.read_bytes())
+
+    def test_current_when_installed_matches(self, tmp_path):
+        setup = self._setup_pair(tmp_path)
+        self._install_fresh(setup)
+        assert setup.is_installed()
+        assert setup.is_current()
+
+    def test_outdated_when_package_file_differs(self, tmp_path):
+        setup = self._setup_pair(tmp_path)
+        self._install_fresh(setup)
+        (setup.package_path / "helper.py").write_text("old helper code\n")
+        assert setup.is_installed()
+        assert not setup.is_current()
+
+    def test_outdated_when_policy_differs(self, tmp_path):
+        setup = self._setup_pair(tmp_path)
+        self._install_fresh(setup)
+        setup.policy_path.write_text("old policy\n")
+        assert setup.is_installed()
+        assert not setup.is_current()
+
+    def test_not_current_when_missing(self, tmp_path):
+        assert not self._setup_pair(tmp_path).is_current()
 
     def test_embedded_files_match_packaging(self):
         repo = Path(__file__).resolve().parent.parent

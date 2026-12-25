@@ -1,5 +1,3 @@
-import webbrowser
-
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -9,10 +7,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from omadisk.message_dialog import MessageDialog
+from omadisk.message_dialog import CountdownDialog, MessageDialog
 from omadisk.polkit_setup import PolkitSetup
+from omadisk.release_notes import ReleaseNotesDialog
 from omadisk.settings import Settings
-from omadisk.updates import Release, UpdateChecker, Upgrader
+from omadisk.updates import Relauncher, Release, UpdateChecker, Upgrader
 
 
 class _Job(QThread):
@@ -35,6 +34,7 @@ class UpdateBanner(QFrame):
     """The newer-version strip above the drive tree."""
 
     upgrade_clicked = Signal()
+    notes_clicked = Signal()
     dismissed = Signal()
 
     def __init__(self, parent=None) -> None:
@@ -57,7 +57,7 @@ class UpdateBanner(QFrame):
         layout.addWidget(self.notes_button)
         layout.addWidget(self.dismiss_button)
         self.release: Release | None = None
-        self.notes_button.clicked.connect(self._open_notes)
+        self.notes_button.clicked.connect(self.notes_clicked.emit)
         self.setVisible(False)
 
     def show_release(self, release: Release, current: str) -> None:
@@ -66,10 +66,6 @@ class UpdateBanner(QFrame):
             f"omadisk {release.version} is available (you have {current})."
         )
         self.setVisible(True)
-
-    def _open_notes(self) -> None:
-        if self.release is not None:
-            webbrowser.open(self.release.url)
 
     def _dismiss(self) -> None:
         self.setVisible(False)
@@ -92,6 +88,8 @@ class UpdateController:
         settings: Settings | None = None,
         checker: UpdateChecker | None = None,
         upgrader: Upgrader | None = None,
+        relauncher: Relauncher | None = None,
+        runner=None,
         polkit: PolkitSetup | None = None,
     ) -> None:
         self.window = window
@@ -100,9 +98,15 @@ class UpdateController:
         self.settings = settings or Settings.load()
         self.checker = checker or UpdateChecker()
         self.upgrader = upgrader or Upgrader()
+        self.relauncher = relauncher or Relauncher()
+        # ActionRunner, wired by the window: the queue guard
+        # that pauses ops and defers unsafe upgrade/restart.
+        self.runner = runner
         self.polkit = polkit or PolkitSetup()
         self._jobs: list[_Job] = []
+        self.latest_release: Release | None = None
         self.banner.upgrade_clicked.connect(self._confirm_upgrade)
+        self.banner.notes_clicked.connect(self.show_banner_notes)
 
     def _start(self, work, on_done) -> None:
         job = _Job(work, parent=self.window)
@@ -119,10 +123,15 @@ class UpdateController:
 
     def check_for_updates(self, announce_only: bool = False) -> None:
         def work():
-            return self.checker.newer_release()
+            return self.checker.latest_release()
 
         def done(release) -> None:
-            if not isinstance(release, Release):
+            if isinstance(release, Release):
+                self.latest_release = release
+            if (
+                not isinstance(release, Release)
+                or not UpdateChecker.current_version() < release.version
+            ):
                 if not announce_only:
                     self.show_message(
                         "No newer release found, or GitHub could not "
@@ -145,6 +154,12 @@ class UpdateController:
         release = self.banner.release
         if release is None:
             return
+        if self.runner is not None:
+            blocker = self.runner.upgrade_blocker()
+            if blocker is not None:
+                MessageDialog.inform(self.window, "Upgrade", blocker)
+                self.show_message(blocker)
+                return
         plan = self.upgrader.plan(release)
         if plan.refusal is not None:
             MessageDialog.inform(self.window, "Upgrade", plan.refusal)
@@ -156,46 +171,133 @@ class UpdateController:
             confirm_text="Upgrade",
         ):
             return
+        paused_ops = self.runner.pause_pausable() if self.runner is not None else False
+        note = " Operations are paused meanwhile." if paused_ops else ""
         progress = MessageDialog.progress(
             self.window,
             f"Upgrading to omadisk {release.version}",
-            "Working. The installed version stays put until the new one is ready.",
+            "Working. The installed version stays put until the "
+            f"new one is ready.{note}",
         )
 
         def done(result) -> None:
             progress.close()
             ok, message = result
-            if ok:
-                self.banner.setVisible(False)
-            MessageDialog.inform(self.window, "Upgrade", message)
-            self.show_message(message)
+            if not ok:
+                if self.runner is not None:
+                    self.runner.resume_pausable()
+                MessageDialog.inform(self.window, "Upgrade", message)
+                self.show_message(message)
+                return
+            self.banner.setVisible(False)
+            self._offer_restart(release, message)
 
         self._start(lambda: self.upgrader.execute(plan), done)
+
+    def _offer_restart(self, release: Release, message: str) -> None:
+        """Yes restarts into the new version; no manual restart."""
+        if self.runner is not None:
+            blocker = self.runner.restart_blocker()
+            if blocker is not None:
+                resumed = self.runner.resume_pausable()
+                note = " Paused operations resumed." if resumed else ""
+                MessageDialog.inform(
+                    self.window, "Upgrade", f"{message} {blocker}{note}"
+                )
+                self.show_message(blocker)
+                return
+        if not MessageDialog.confirm(
+            self.window,
+            f"Restart into omadisk {release.version}?",
+            f"{message} Restart now and the new version takes "
+            "over; Later keeps this copy open.",
+            confirm_text="Restart now",
+            cancel_text="Later",
+        ):
+            if self.runner is not None:
+                self.runner.resume_pausable()
+            self.show_message("Upgrade finished. Restart omadisk when ready.")
+            return
+        if not CountdownDialog.countdown(
+            self.window, f"Restarting into omadisk {release.version}"
+        ):
+            if self.runner is not None:
+                self.runner.resume_pausable()
+            self.show_message("Restart cancelled. This copy stays open.")
+            return
+        # Recheck after the countdown: never restart over ops
+        # that started meanwhile.
+        if self.runner is not None:
+            blocker = self.runner.restart_blocker()
+            if blocker is not None:
+                self.runner.resume_pausable()
+                MessageDialog.inform(self.window, "Upgrade", blocker)
+                self.show_message(blocker)
+                return
+        ok, restart_message = self.relauncher.relaunch()
+        self.show_message(restart_message)
+        if ok:
+            self.window.close()
+        else:
+            if self.runner is not None:
+                self.runner.resume_pausable()
+            MessageDialog.inform(self.window, "Upgrade", restart_message)
+
+    # -- release notes -------------------------------------------
+
+    def show_banner_notes(self) -> None:
+        """Banner door: notes for the announced release, in-app."""
+        ReleaseNotesDialog.show_notes(
+            self.window, self.banner.release or self.latest_release
+        )
+
+    def show_release_notes(self) -> None:
+        """Menu door: latest notes, fetched quietly on demand.
+
+        A fresh fetch, so the menu never shows stale notes;
+        offline it falls back to the cached release, and with
+        nothing cached, to plain words and the GitHub door.
+        """
+
+        def done(release) -> None:
+            if isinstance(release, Release):
+                self.latest_release = release
+                ReleaseNotesDialog.show_notes(self.window, release)
+            else:
+                cached = self.banner.release or self.latest_release
+                ReleaseNotesDialog.show_notes(self.window, cached)
+
+        self._start(self.checker.latest_release, done)
 
     # -- privileged helper ---------------------------------------
 
     def offer_polkit_install(self) -> None:
-        if self.polkit.is_installed() or self.settings.polkit_declined:
+        if self.polkit.is_current() or self.settings.polkit_declined:
             return
+        updating = self.polkit.is_installed()
         if not MessageDialog.confirm(
             self.window,
-            "Install the privileged helper?",
+            "Update the privileged helper?"
+            if updating
+            else "Install the privileged helper?",
             "Queued disk operations can take one password for the "
             "whole run instead of one per job. That needs the "
             "omadisk polkit policy and helper installed once, with "
             "administrator approval.",
-            confirm_text="Install",
+            confirm_text="Update" if updating else "Install",
         ):
             self.settings.polkit_declined = True
             self.settings.save()
             self.show_message(
-                "Helper not installed. The top-bar menu can install it later."
+                "Helper not updated. The top-bar menu can update it later."
+                if updating
+                else "Helper not installed. The top-bar menu can install it later."
             )
             return
         self.install_polkit()
 
     def install_polkit(self) -> None:
-        if self.polkit.is_installed():
+        if self.polkit.is_current():
             self.show_message("Privileged helper is already installed.")
             return
         progress = MessageDialog.progress(

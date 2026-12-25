@@ -22,8 +22,11 @@ operations as a chain you can pause, resume, and stop cleanly.
 Early, but real. Latest release: **0.1.3** (shipped) — SMART
 detail view and benchmark history are in, on top of the update
 check with one-click upgrade and the polkit helper that installs
-itself on first run. Riding on dev for the next release: release
-notes in an in-app overlay, and an upgrade restart countdown.
+itself on first run. On dev for 0.1.4: a helper safety pass — a
+stale installed helper is detected and offered as an update,
+partition delete refuses system mounts, and resize trusts the
+e2fsck exit code — plus release notes in an in-app overlay and
+an upgrade restart countdown.
 What works today:
 
 ### See your disks
@@ -52,7 +55,8 @@ What works today:
 - Rename filesystem labels, with per-filesystem length limits
 - Resize filesystem and partition together, with a safety-buffer
   slider (used space + 15%); offline filesystems unmount, check,
-  resize, and mount again in one flow
+  resize, and mount again in one flow — and the check is judged
+  by the fsck exit code, never by words in its output
 - Move partitions with a GParted-style disk map: see where the
   partition sits, drag left or right into free space, ghost shows
   where it lands
@@ -63,7 +67,9 @@ What works today:
   cards, label — created, formatted, and mounted in one flow
 - Delete partitions with a confirm dialog naming the exact
   device; mounted partitions unmount first in the same flow,
-  system volumes refuse in plain words
+  system volumes refuse in plain words — and the privileged
+  helper checks again on its own side, so no path reaches the
+  delete for a system mount
 - Change a mount point: rename where a partition mounts, its
   fstab entry updates to match (with backup), and it remounts
   there — rolling back if anything fails
@@ -79,11 +85,18 @@ What works today:
 <table>
   <tr>
     <td align="center"><img src="docs/actions.png" width="360" alt="Actions overlay"><br><sub>Actions overlay</sub></td>
-    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
+    <td align="center"><img src="docs/menu.png" width="360" alt="Top-bar menu"><br><sub>Top-bar menu — updates, release notes, helper</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/wizard_1.png" width="360" alt="Wizard recipes"><br><sub>Wizard — pick a recipe</sub></td>
     <td align="center"><img src="docs/wizard_2.png" width="360" alt="Wizard drive choice"><br><sub>Wizard — choose a drive</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/wizard_3.png" width="360" alt="Wizard details"><br><sub>Wizard — the details</sub></td>
+    <td align="center"><img src="docs/smart.png" width="360" alt="SMART detail view"><br><sub>SMART detail — verdict first, every attribute in plain words</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/benchmark.png" width="360" alt="Benchmark overlay"><br><sub>Benchmark — read-only test, history with trend</sub></td>
   </tr>
 </table>
 
@@ -119,21 +132,27 @@ What works today:
   announces each new version once, with release notes and a
   one-click Upgrade button (uv-tool installs reinstall from the
   release tag; a clean git checkout fast-forwards and syncs).
+  Release notes also live in an in-app overlay in the top-bar
+  menu, and a finished upgrade offers Restart now or Later,
+  with a 3-2-1 countdown before it relaunches itself.
   `omadisk update --check` does the same look from the terminal.
   Offline, it stays silent; nothing upgrades without your click
 - First run offers to install the polkit policy and privileged
   helper (one administrator approval), so queued operations take
   one password for the whole run; declining is remembered and the
-  top-bar menu can install it later
+  top-bar menu can install it later. If the installed helper
+  falls behind the app, the same offer returns as an Update
 
 Known limits today:
 
 - LUKS lock/unlock is built but not yet proven against a real
-  locked volume — that proof is the 0.1.5 build
+  locked volume — that proof is the 0.1.6 build
 - NTFS resize is not wired up yet; it lands with LUKS
 - The polkit policy/helper installs on first run if you approve
-  it (or later from the top-bar menu, or `./install.sh --polkit`);
-  without it, authorization falls back to one prompt per queue run
+  it (or later from the top-bar menu, or `./install.sh --polkit`),
+  and an out-of-date installed helper is offered as an update
+  the same way; without it, authorization falls back to one
+  prompt per queue run
 
 What's coming:
 
@@ -276,13 +295,14 @@ earn their code.
 |---|---|
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
 | 0.1.3 | SMART detail view, benchmark history — shipped |
-| 0.1.4 | Keeper groundwork (qcow2 vault shelf) — next up |
-| 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
-| 0.1.6 | Clone/copy and ISO wizard recipes |
-| 0.1.7 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
-| 0.1.8 | Bar companion plugin |
-| 0.1.9 | i18n groundwork |
-| 0.1.10 | Accessibility pass |
+| 0.1.4 | Helper safety pass: stale-helper update detection, partition-delete guard for system mounts, e2fsck exit-code verdict for resize; in-app release notes overlay, upgrade restart countdown |
+| 0.1.5 | Keeper groundwork (qcow2 vault shelf) |
+| 0.1.6 | LUKS lock/unlock proven on a real volume, NTFS resize |
+| 0.1.7 | Clone/copy and ISO wizard recipes |
+| 0.1.8 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
+| 0.1.9 | Bar companion plugin |
+| 0.1.10 | i18n groundwork |
+| 0.1.11 | Accessibility pass |
 | 0.2.0 | AUR package |
 
 ## License

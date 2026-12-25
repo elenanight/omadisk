@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -50,6 +51,7 @@ class Release:
     tag: str
     url: str
     name: str = ""
+    body: str = ""
 
 
 class UpdateChecker:
@@ -105,6 +107,7 @@ class UpdateChecker:
             tag=tag,
             url=url,
             name=str(data.get("name") or ""),
+            body=str(data.get("body") or ""),
         )
 
     def newer_release(self) -> Release | None:
@@ -228,3 +231,48 @@ class Upgrader:
                     f"is unchanged. {' '.join(command[:3])} said: {tail}"
                 )
         return True, "Upgrade finished. Restart omadisk to run the new version."
+
+
+class Relauncher:
+    """Starts a fresh omadisk so an upgrade can hand over.
+
+    The command is this copy's own entry point, so uv-tool and
+    checkout installs both relaunch the code they just upgraded
+    to. The new process is detached; the caller closes the old
+    instance only after the launch succeeds.
+    """
+
+    def __init__(self, argv=None, which=None, spawn=None) -> None:
+        self.argv = list(argv if argv is not None else sys.argv)
+        self._which = which or shutil.which
+        self._spawn = spawn or self._spawn_detached
+
+    @staticmethod
+    def _spawn_detached(command: list[str]) -> None:
+        subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            close_fds=True,
+        )
+
+    def command(self) -> list[str]:
+        entry = self.argv[0] if self.argv else ""
+        if entry and Path(entry).name.startswith("omadisk"):
+            program = entry
+        else:
+            program = self._which("omadisk") or entry or "omadisk"
+        return [program, *self.argv[1:]]
+
+    def relaunch(self) -> tuple[bool, str]:
+        try:
+            self._spawn(self.command())
+        except OSError as error:
+            return False, (
+                "The new version is installed, but omadisk could "
+                f"not restart itself: {error}. This copy stays "
+                "open; restart it by hand when ready."
+            )
+        return True, "Restarting omadisk."
