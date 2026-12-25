@@ -4,8 +4,8 @@
 
 [![release](https://img.shields.io/github/v/release/elenanight/omadisk?label=release&color=orange)](https://github.com/elenanight/omadisk/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
-[![platform](https://img.shields.io/badge/platform-Omarchy%20%7C%20Arch-lightgrey)](#running-it)
+[![python](https://img.shields.io/badge/python-3.14%2B-7c3aed?logo=python&logoColor=ffd43b)](https://www.python.org)
+[![Omarchy](https://img.shields.io/badge/platform-Omarchy-9ece6a?labelColor=1a1b26&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyBmaWxsPSJub25lIiBoZWlnaHQ9IjEyMDAiIHZpZXdCb3g9IjAgMCAxMjAwIDEyMDAiIHdpZHRoPSIxMjAwIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxwYXRoIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0ibTEyMDAgMTIwMGgtNDgwdi04MGg0MDB2LTEwNDBoLTQ3OS45OTZ2MTYwaC00MDB2NzIwaDcyMHYtNzIwaC04MHYtODBoMTU5Ljk5NnY4ODBoLTQwMHYxNjBoLTY0MHYtMTIwMGgxMjAwem0tMTEyMC04MGg0ODB2LTgwaC00MDBsLjAwNC00MDBoLTgwLjAwNHptMC01NjBoODAuMDA0di00MDBoNDAwdi04MGgtNDgwLjAwNHoiIGZpbGw9IiM5ZWNlNmEiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D)](https://omarchy.org) [![Arch Linux](https://img.shields.io/badge/platform-Arch%20Linux-1793D1?logo=arch-linux&logoColor=white)](https://archlinux.org)
 [![tests](https://github.com/elenanight/omadisk/actions/workflows/tests.yml/badge.svg)](https://github.com/elenanight/omadisk/actions/workflows/tests.yml)
 
 Omarchy-native disk manager — wizard-built drives, plotted operation chains, plain-words guardrails, pausable and chainable.
