@@ -2,7 +2,14 @@ from importlib.metadata import version
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QLabel, QSizePolicy, QToolBar, QWidget
+from PySide6.QtWidgets import (
+    QLabel,
+    QMenu,
+    QSizePolicy,
+    QToolBar,
+    QToolButton,
+    QWidget,
+)
 
 
 class TopBar(QToolBar):
@@ -13,6 +20,8 @@ class TopBar(QToolBar):
     benchmark_requested = Signal()
     wizard_requested = Signal()
     details_toggled = Signal(bool)
+    update_check_requested = Signal()
+    polkit_install_requested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__("Main", parent)
@@ -64,6 +73,24 @@ class TopBar(QToolBar):
         self.toggle_details.setToolTip("Toggle details pane (Alt+D)")
         self.toggle_details.toggled.connect(self.details_toggled.emit)
         self.addAction(self.toggle_details)
+
+        menu_button = QToolButton(self)
+        menu_button.setText("⋯")
+        menu_button.setToolTip("Updates and helper")
+        menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(menu_button)
+        check_updates = QAction("Check for updates", menu)
+        check_updates.triggered.connect(
+            lambda checked=False: self.update_check_requested.emit()
+        )
+        menu.addAction(check_updates)
+        install_helper = QAction("Install privileged helper…", menu)
+        install_helper.triggered.connect(
+            lambda checked=False: self.polkit_install_requested.emit()
+        )
+        menu.addAction(install_helper)
+        menu_button.setMenu(menu)
+        self.addWidget(menu_button)
 
         refresh_action = QAction("⟳", self)
         refresh_action.setToolTip("Refresh (F5)")
