@@ -19,7 +19,9 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 ## Status
 
-Early, but real. What works today:
+Early, but real. Latest release: **0.1.2** (shipped) —
+update check with one-click upgrade, and the polkit helper
+installs itself on first run. What works today:
 
 ### See your disks
 
@@ -227,7 +229,11 @@ as a uv tool once:
 omadisk list
 ```
 
-After pulling new code, refresh it with `uv tool install --force .`
+After that, staying current is one command — `omadisk update`
+checks GitHub releases and upgrades in place (`--check` only
+reports). The GUI does the same look on startup and offers the
+upgrade in a banner. After pulling new code from a checkout,
+refresh the installed copy with `uv tool install --force .`
 
 Requires a Nerd Font for drive icons (Omarchy includes one).
 Without it the app still runs; icons may show as boxes.
@@ -255,8 +261,8 @@ earn their code.
 
 | Version | What lands |
 |---|---|
-| 0.1.2 | Update check + one-click upgrade, polkit helper first-run install (this release) |
-| 0.1.3 | SMART detail view, benchmark history |
+| 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
+| 0.1.3 | SMART detail view, benchmark history — next up |
 | 0.1.4 | Keeper groundwork (qcow2 vault shelf) |
 | 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
 | 0.1.6 | Clone/copy and ISO wizard recipes |
