@@ -232,6 +232,12 @@ After pulling new code, refresh it with `uv tool install --force .`
 Requires a Nerd Font for drive icons (Omarchy includes one).
 Without it the app still runs; icons may show as boxes.
 
+Branch note: `main` always matches the latest published
+release. `dev` is the next release in progress, one step ahead;
+installing from `dev` is at your own risk. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the branch and release
+rules.
+
 ## Developing
 
 ```bash
