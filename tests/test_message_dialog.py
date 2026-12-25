@@ -2,6 +2,8 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from typing import ClassVar
+
 import pytest
 from PySide6.QtWidgets import QApplication, QProgressBar
 
@@ -58,7 +60,9 @@ class TestTopBarGlyphs:
         assert refresh_button.accessibleName() == "Refresh drives"
         assert refresh_button.objectName() == "topbarGlyph"
         assert bar.menu_button.text() == Icons.MENU
-        assert bar.menu_button.accessibleName() == "Updates and helper menu (Alt+M)"
+        assert bar.menu_button.accessibleName() == (
+            "Menu, updates, helper and benchmark history (Alt+M)"
+        )
         labels = [action.text() for action in bar.menu.actions()]
         assert labels == [
             "Check for updates",
@@ -112,3 +116,84 @@ class TestTopBarMnemonics:
         for button in bar.mnemonic_buttons.values():
             assert not button.grab().isNull()
         bar.close()
+
+
+class TestHamburgerMenu:
+    """Elena: the extra menu should wear a hamburger glyph;
+    benchmark history comes out of it."""
+
+    def test_menu_glyph_is_bars_not_ellipsis(self, app):
+        assert Icons.MENU == "\uf0c9"  # Font Awesome bars
+        bar = TopBar()
+        assert bar.menu_button.text() == "\uf0c9"
+        assert bar.menu_button.shortcut().toString() == "Alt+M"
+        assert "benchmark history" in bar.menu_button.toolTip()
+        labels = [action.text() for action in bar.menu.actions()]
+        assert "Benchmark history" in labels
+        opened = []
+        bar.benchmark_history_requested.connect(lambda: opened.append(True))
+        history = next(
+            action
+            for action in bar.menu.actions()
+            if action.text() == "Benchmark history"
+        )
+        history.trigger()
+        assert opened == [True]
+        bar.close()
+
+
+class TestThemeContrast:
+    """Elena changed theme and the checked Details button went
+    dull: derived colors must stay readable on any tokens."""
+
+    THEMES: ClassVar[list[Theme]] = [
+        Theme(),  # stock dark blue accent
+        Theme(
+            accent="#e68e0d",
+            background="#121212",
+            dark_background="#0d0d0d",
+            foreground="#bebebe",
+        ),
+        Theme(
+            accent="#333333",
+            background="#121212",
+            dark_background="#0d0d0d",
+            foreground="#bebebe",
+        ),  # dull
+        Theme(
+            accent="#2a2a2a", background="#1a1b26", foreground="#c0caf5"
+        ),  # accent on the background
+        Theme(
+            mode="light",
+            accent="#dddddd",
+            background="#ffffff",
+            dark_background="#eeeeee",
+            foreground="#222222",
+        ),
+        Theme(
+            mode="light",
+            accent="#f5f5f5",
+            background="#fafafa",
+            dark_background="#ffffff",
+            foreground="#333333",
+        ),
+    ]
+
+    def test_checked_colors_readable_on_every_theme(self):
+        for theme in self.THEMES:
+            assert Theme.contrast(theme.checked_background, theme.background) >= 3.0
+            assert Theme.contrast(theme.on_checked, theme.checked_background) >= 4.5
+            assert Theme.contrast(theme.mnemonic_accent, theme.background) >= 4.5
+
+    def test_good_accent_passes_through_untouched(self):
+        theme = Theme(accent="#e68e0d", background="#121212")
+        assert theme.checked_background == "#e68e0d"
+        assert theme.mnemonic_accent == "#e68e0d"
+
+    def test_stylesheet_carries_derived_checked_colors(self):
+        theme = Theme(accent="#333333", background="#121212")
+        sheet = theme.stylesheet()
+        assert theme.checked_background in sheet
+        assert theme.on_checked in sheet
+        assert "$checked_background" not in sheet
+        assert "$on_checked" not in sheet

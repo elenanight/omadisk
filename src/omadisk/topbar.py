@@ -40,6 +40,11 @@ class MnemonicToolButton(QToolButton):
     def paintEvent(self, event) -> None:
         option = QStyleOptionToolButton()
         option.initFrom(self)
+        if self.isChecked():
+            # initFrom does not carry the checked state into the
+            # style option; without State_On the checked fill
+            # never paints and Details looks dull/flat.
+            option.state |= QStyle.StateFlag.State_On
         option.text = ""
         option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonTextOnly
         painter = QStylePainter(self)
@@ -58,12 +63,13 @@ class MnemonicToolButton(QToolButton):
         if not self.isEnabled():
             plain = accent = QColor(self._theme.muted)
         elif self.isChecked():
-            # Checked buttons sit on the accent; the letter keeps
-            # its underline and goes dark with the rest.
-            plain = accent = QColor(self._theme.dark_background)
+            # Checked buttons sit on the derived checked fill; the
+            # letter keeps its underline and takes the readable
+            # on-checked color with the rest, whatever the theme.
+            plain = accent = QColor(self._theme.on_checked)
         else:
             plain = QColor(self._theme.foreground)
-            accent = QColor(self._theme.accent)
+            accent = QColor(self._theme.mnemonic_accent)
         painter.setFont(font)
         painter.setPen(plain)
         painter.drawText(x, baseline, before)
@@ -151,8 +157,10 @@ class TopBar(QToolBar):
         menu_button = QToolButton(self)
         menu_button.setText(Icons.MENU)
         menu_button.setObjectName("topbarGlyph")
-        menu_button.setToolTip("Updates and helper (Alt+M)")
-        menu_button.setAccessibleName("Updates and helper menu (Alt+M)")
+        menu_button.setToolTip("Menu: updates, helper, benchmark history (Alt+M)")
+        menu_button.setAccessibleName(
+            "Menu, updates, helper and benchmark history (Alt+M)"
+        )
         menu_button.setShortcut("Alt+M")
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
