@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from omadisk.actions_overlay import ActionsOverlay
+from omadisk.benchmark_overlay import BenchmarkOverlay
 from omadisk.crypto import CryptoManager
 from omadisk.details import DetailsPane
 from omadisk.dialog_buttons import DialogButtons
@@ -122,6 +123,9 @@ class MainWindow(QMainWindow):
 
         self.actions_overlay = ActionsOverlay(self)
         self.actions_overlay.on_close = self._overlay_closed
+        self.benchmark_overlay = BenchmarkOverlay(self)
+        self.benchmark_overlay.on_close = self._overlay_closed
+        self.benchmark_overlay.run_requested.connect(self.runner.benchmark)
         self._refresh_pending = False
         self.keybinds = KeybindsOverlay(self)
 
@@ -196,7 +200,7 @@ class MainWindow(QMainWindow):
             self.refresh()
 
     def refresh(self, message: str | None = None) -> None:
-        if self.actions_overlay.isVisible():
+        if self.actions_overlay.isVisible() or self.benchmark_overlay.isVisible():
             self._refresh_pending = True
             return
         selected = self._selected_name()
@@ -337,6 +341,8 @@ class MainWindow(QMainWindow):
         self.tree.setColumnHidden(3, viewport.stacked)
         if self.keybinds.isVisible():
             self.keybinds.show_over(self.rect())
+        if self.benchmark_overlay.isVisible():
+            self.benchmark_overlay.reposition(self.rect())
 
     def _on_select(self, current: QTreeWidgetItem | None, _previous) -> None:
         if current is None:
@@ -492,9 +498,26 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.status.showMessage(result.message)
 
+    def _all_partitions(self) -> list[Partition]:
+        partitions: list[Partition] = []
+
+        def walk(part: Partition) -> None:
+            partitions.append(part)
+            for child in part.children:
+                walk(child)
+
+        for drive in DriveReader().read():
+            for part in drive.partitions:
+                walk(part)
+        return partitions
+
     def _benchmark_selected(self) -> None:
-        if self.selected_part is not None:
-            self.runner.benchmark(self.selected_part)
+        self.benchmark_overlay.show_over(
+            self.rect(),
+            self._all_partitions(),
+            selected=getattr(self, "selected_part", None),
+        )
+        self.status.showMessage("Benchmark — pick a path. Esc closes.")
 
     def _show_actions(self) -> None:
         # Re-read the selection fresh: mount state may have changed

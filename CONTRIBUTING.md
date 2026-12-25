@@ -19,7 +19,11 @@ The flow:
    on `main`. Pull requests target `dev`.
 2. Merge to `dev` and test. The suite must be all green on
    `dev` before a release is drafted.
-3. The version bump lands on `dev` as part of release prep.
+3. The version bump lands on `dev` as part of release prep:
+   `uv run python scripts/bump_version.py patch` (or `minor`,
+   `major`, or an explicit `X.Y.Z`). It rewrites the single
+   version source in `pyproject.toml`, re-locks `uv.lock` to
+   match, and refuses to run on `main` or a dirty tree.
 4. The release is cut and drafted from `dev`, then published by
    the maintainer. Only the maintainer publishes releases.
 5. Only after publishing does `main` update: `dev` merges to

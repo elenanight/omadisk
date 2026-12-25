@@ -19,7 +19,10 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 ## Status
 
-Early, but real. What works today:
+Early, but real. Latest release: **0.1.2** (shipped) —
+update check with one-click upgrade, and the polkit helper
+installs itself on first run. On dev, **0.1.3** adds the SMART
+detail view and benchmark history. What works today:
 
 ### See your disks
 
@@ -27,7 +30,10 @@ Early, but real. What works today:
   (LUKS containers show their unlocked filesystem inside)
 - Friendly drive names — Seagate HDD, USB drive, 512GB SSD —
   with the full model kept in the details pane
-- SMART health at a glance, °C/°F toggle that persists
+- SMART health at a glance, °C/°F toggle that persists; the
+  Passing / Warning / Failing status is a button that opens the
+  SMART detail view: every attribute in plain words, verdict first
+  (SATA and NVMe, through udisks2)
 - Auto-refresh when drives appear or vanish; newly plugged
   removable partitions mount themselves while the app is open
 - Omarchy theme support — follows your active theme automatically,
@@ -62,7 +68,11 @@ Early, but real. What works today:
 - One universal mount name check everywhere a mount point is
   named — wizard, actions, helper: a name already used in
   fstab or live-mounted by another drive is refused by name
-- Read-only benchmark with pause, resume, and cancel
+- Benchmark button opens an overlay: pick a path, run the
+  read-only test (pause, resume, cancel), and see benchmark
+  history with a trend line in the same place; a partition's
+  details show its last result (device and label only in
+  history — never serials or UUIDs)
 
 <table>
   <tr>
@@ -173,7 +183,10 @@ omadisk mount sdc1
 omadisk unmount sdc1         # alias: umount
 omadisk eject sdc            # unmounts first, then powers off
 omadisk smart sda            # health, temperature (alias: health)
+omadisk smart sda --detail   # every SMART attribute, verdict first
 omadisk benchmark sda1       # read-only speed test (alias: bench)
+omadisk benchmark history    # recorded runs and trend
+omadisk benchmark --history  # same, alias form
 omadisk rename sdc1 Test     # alias: label
 omadisk resize sdc1 0.2      # new size in GiB
 omadisk create partition usb 50gb Games
@@ -227,7 +240,11 @@ as a uv tool once:
 omadisk list
 ```
 
-After pulling new code, refresh it with `uv tool install --force .`
+After that, staying current is one command — `omadisk update`
+checks GitHub releases and upgrades in place (`--check` only
+reports). The GUI does the same look on startup and offers the
+upgrade in a banner. After pulling new code from a checkout,
+refresh the installed copy with `uv tool install --force .`
 
 Requires a Nerd Font for drive icons (Omarchy includes one).
 Without it the app still runs; icons may show as boxes.
@@ -255,14 +272,15 @@ earn their code.
 
 | Version | What lands |
 |---|---|
-| 0.1.2 | Update check + one-click upgrade, polkit helper first-run install (this release) |
-| 0.1.3 | SMART detail view, benchmark history |
-| 0.1.4 | Keeper groundwork (qcow2 vault shelf) |
+| 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
+| 0.1.3 | SMART detail view, benchmark history — in progress on dev |
+| 0.1.4 | Keeper groundwork (qcow2 vault shelf) — next up |
 | 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
 | 0.1.6 | Clone/copy and ISO wizard recipes |
-| 0.1.7 | Bar companion plugin |
-| 0.1.8 | i18n groundwork |
-| 0.1.9 | Accessibility pass |
+| 0.1.7 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
+| 0.1.8 | Bar companion plugin |
+| 0.1.9 | i18n groundwork |
+| 0.1.10 | Accessibility pass |
 | 0.2.0 | AUR package |
 
 ## License

@@ -14,6 +14,8 @@ class BenchmarkWorker(QThread):
 
     progress = Signal(int, str)
     finished_ok = Signal(str)
+    # (device_path, mbps, mib_read) for benchmark history.
+    result_ready = Signal(str, float, int)
     failed = Signal(str)
 
     SAMPLE_BYTES = 2 * 1024 * 1024 * 1024
@@ -95,6 +97,7 @@ class BenchmarkWorker(QThread):
 
         elapsed = time.monotonic() - started
         average = done / elapsed / 1_000_000 if elapsed else 0
+        self.result_ready.emit(self.device_path, average, done // (1024 * 1024))
         self.finished_ok.emit(
             f"Benchmark {self.device_path}: {average:.0f} MB/s average "
             f"over {done // (1024 * 1024)} MiB read."

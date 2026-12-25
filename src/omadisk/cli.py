@@ -81,8 +81,50 @@ class Cli:
         show = sub.add_parser("show", aliases=["info"], help="show one device")
         show.add_argument("device")
         for verb in ("mount", "unmount", "eject", "smart", "benchmark", "delete"):
+            if verb == "benchmark":
+                cmd = sub.add_parser(
+                    verb,
+                    help=(
+                        "benchmark a partition, or show recorded runs: "
+                        "omadisk benchmark history [device] "
+                        "(alias: omadisk benchmark --history [device])"
+                    ),
+                    description=(
+                        "Read-only speed test for one partition. "
+                        "History, both ways: "
+                        "omadisk benchmark history [device] or "
+                        "omadisk benchmark --history [device]."
+                    ),
+                )
+                cmd.add_argument(
+                    "device",
+                    nargs="?",
+                    default=None,
+                    help="partition to benchmark, or 'history'",
+                )
+                cmd.add_argument(
+                    "history_device",
+                    nargs="?",
+                    default=None,
+                    help="device for 'benchmark history [device]'",
+                )
+                cmd.add_argument(
+                    "--history",
+                    action="store_true",
+                    help=(
+                        "show recorded runs instead of benchmarking "
+                        "(alias of 'benchmark history')"
+                    ),
+                )
+                continue
             cmd = sub.add_parser(verb)
             cmd.add_argument("device")
+            if verb == "smart":
+                cmd.add_argument(
+                    "--detail",
+                    action="store_true",
+                    help="show every SMART attribute",
+                )
             if verb == "delete":
                 cmd.add_argument("--yes", action="store_true")
         rename = sub.add_parser("rename")
@@ -319,6 +361,34 @@ class Cli:
         if drive is None:
             print(f"No such drive: {args.device}", file=sys.stderr)
             return 1
+        if getattr(args, "detail", False):
+            report = SmartReader().read_detail(drive.serial)
+            if report is None:
+                print("SMART not reported by this drive.")
+                return 0
+            print(report.verdict_words)
+            health = report.health
+            if health.temperature_c is not None:
+                print(f"Temperature: {health.temperature_c:.0f}°C")
+            if health.power_on_hours is not None:
+                print(f"Power-on hours: {health.power_on_hours:,}")
+            if report.attributes:
+                print(
+                    f"\n{'Attribute':<32} {'Value':>5} {'Worst':>5} "
+                    f"{'Thresh':>6}  {'Raw':<22} Status"
+                )
+                for attr in report.attributes:
+                    value = "—" if attr.value is None else str(attr.value)
+                    worst = "—" if attr.worst is None else str(attr.worst)
+                    thresh = "—" if attr.threshold is None else str(attr.threshold)
+                    print(
+                        f"{attr.plain_name:<32} {value:>5} {worst:>5} "
+                        f"{thresh:>6}  {attr.raw:<22} "
+                        f"{attr.status.capitalize()}"
+                    )
+            else:
+                print("No attribute table reported by this drive.")
+            return 0
         health = SmartReader().read(drive.serial)
         if health is None:
             print("SMART not reported by this drive.")
@@ -332,6 +402,62 @@ class Cli:
 
     @classmethod
     def _benchmark(cls, args) -> int:
+        from omadisk.history import BenchmarkHistory
+
+        history = BenchmarkHistory()
+        # Both doors, same room: `benchmark history [device]` and
+        # `benchmark --history [device]`.
+        history_mode = getattr(args, "history", False) or args.device == "history"
+        if history_mode:
+            if args.device == "history":
+                device_arg = getattr(args, "history_device", None)
+            else:
+                device_arg = args.device
+                if getattr(args, "history_device", None):
+                    print(
+                        "One device at a time: omadisk benchmark "
+                        "history [device], or omadisk benchmark "
+                        "--history [device]",
+                        file=sys.stderr,
+                    )
+                    return 1
+            device = None
+            if device_arg:
+                _, part = cls._find(device_arg)
+                if part is None:
+                    print(f"No such partition: {device_arg}", file=sys.stderr)
+                    return 1
+                device = part.path or f"/dev/{part.name}"
+            runs = history.runs(device)
+            if device:
+                print(BenchmarkHistory.trend_words(runs))
+            if not runs:
+                if not device:
+                    print("No benchmark runs recorded yet.")
+                return 0
+            for run in runs:
+                print(
+                    f"{run.when_words}  {run.device:<16} "
+                    f"{run.name:<20} {run.mbps:>6.0f} MB/s  "
+                    f"{run.mib:,} MiB {run.kind}"
+                )
+            return 0
+        if getattr(args, "history_device", None):
+            print(
+                "One device at a time: omadisk benchmark <device>, "
+                "omadisk benchmark history [device], or "
+                "omadisk benchmark --history [device]",
+                file=sys.stderr,
+            )
+            return 1
+        if not args.device:
+            print(
+                "Which partition? omadisk benchmark <device>, "
+                "omadisk benchmark history [device], or "
+                "omadisk benchmark --history [device]",
+                file=sys.stderr,
+            )
+            return 1
         from omadisk.benchmark import BenchmarkWorker
 
         _, part = cls._find(args.device)
@@ -340,6 +466,11 @@ class Cli:
             return 1
         worker = BenchmarkWorker(part.path or f"/dev/{part.name}")
         worker.progress.connect(lambda pct, label: print(f"\r{pct}%  {label}", end=""))
+        worker.result_ready.connect(
+            lambda device, mbps, mib: history.record(
+                device, part.label or part.name, mbps, mib
+            )
+        )
         code = cls._run_worker(worker)
         print()
         return code
