@@ -82,15 +82,27 @@ class PrivilegedHelper:
         print(json.dumps({"step": name, "ok": ok, "message": message}), flush=True)
 
     @staticmethod
-    def _command(args: list[str], stdin: str | None = None) -> tuple[bool, str]:
+    def _command_rc(args: list[str], stdin: str | None = None) -> tuple[int, str]:
+        """Run a command and keep its exit code.
+
+        Most steps only need _command's pass/fail, but a few tools
+        put real meaning in the code (e2fsck: 0 clean, 1 corrected,
+        4 still broken) that their output text cannot be trusted to
+        carry.
+        """
         try:
             result = subprocess.run(
                 args, input=stdin, capture_output=True, text=True, check=False
             )
         except FileNotFoundError:
-            return False, f"{args[0]} is not installed on this system."
+            return 127, f"{args[0]} is not installed on this system."
         output = (result.stderr or result.stdout).strip()
-        return result.returncode == 0, output
+        return result.returncode, output
+
+    @staticmethod
+    def _command(args: list[str], stdin: str | None = None) -> tuple[bool, str]:
+        code, output = PrivilegedHelper._command_rc(args, stdin)
+        return code == 0, output
 
     SYSTEM_MOUNTPOINTS: ClassVar[frozenset[str]] = frozenset(
         {"/", "/boot", "/boot/efi", "/home", "/usr", "/var", "/etc"}
@@ -502,23 +514,40 @@ class PrivilegedHelper:
         return True, f"Partition {number} on /dev/{drive} resized."
 
     @classmethod
+    def _mount_targets(cls, device: str) -> list[str]:
+        """Where a device is mounted right now, per findmnt."""
+        check = subprocess.run(
+            ["findmnt", "-n", "-S", device, "-o", "TARGET"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return check.stdout.split()
+
+    @classmethod
     def _do_delete_partition(cls, step: dict, state: dict) -> tuple[bool, str]:
         drive, number = step["drive"], step["number"]
         device = (
             f"/dev/{drive}{number}" if drive[-1].isalpha() else f"/dev/{drive}p{number}"
         )
+        targets = cls._mount_targets(device)
+        for target in targets:
+            if target in cls.SYSTEM_MOUNTPOINTS:
+                return False, (
+                    f"{device} is mounted at {target}, a system mount. "
+                    "Refusing to delete the partition."
+                )
         for _ in range(10):
-            check = subprocess.run(
-                ["findmnt", "-n", "-S", device, "-o", "TARGET"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            targets = check.stdout.split()
             if not targets:
                 break
             for target in targets:
                 cls._command(["umount", target])
+            targets = cls._mount_targets(device)
+        if targets:
+            return False, (
+                f"{device} is still mounted at {', '.join(targets)}. "
+                "Close anything using it, then try again."
+            )
         result = subprocess.run(
             ["sfdisk", "--force", "--delete", f"/dev/{drive}", str(number)],
             capture_output=True,
@@ -642,10 +671,13 @@ class PrivilegedHelper:
                 break
             for target in targets:
                 cls._command(["umount", target])
-        ok, output = cls._command(["e2fsck", "-fy", device])
-        # e2fsck exit 1 = errors corrected; treat corrected as ok
-        lowered = output.lower()
-        if not ok and not any(w in lowered for w in ("clean", "corrected", "modified")):
+        code, output = cls._command_rc(["e2fsck", "-fy", device])
+        # e2fsck's exit code is the verdict: 0 = clean, 1 = errors
+        # corrected. Anything else (2 = reboot needed, 4 = errors
+        # left uncorrected, ...) means the filesystem is not safe
+        # to resize, whatever the output says — an uncorrected run
+        # still prints "FILE SYSTEM WAS MODIFIED".
+        if code not in (0, 1):
             return (
                 False,
                 f"Filesystem check failed: {output.splitlines()[-1] if output else device}",

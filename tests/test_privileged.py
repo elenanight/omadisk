@@ -33,16 +33,24 @@ class TestHelperActions:
 
     def test_resize_runs_check_then_resize(self, monkeypatch):
         calls = []
+        checks = []
         monkeypatch.setattr(
             PrivilegedHelper,
             "_command",
             classmethod(lambda cls, args, stdin=None: calls.append(args) or (True, "")),
         )
+        monkeypatch.setattr(
+            PrivilegedHelper,
+            "_command_rc",
+            classmethod(
+                lambda cls, args, stdin=None: checks.append(args) or (0, "clean")
+            ),
+        )
         ok, _ = PrivilegedHelper._do_resize_filesystem(
             {"device": "/dev/sda2", "fstype": "ext4", "size_bytes": 7 * 1024**3}, {}
         )
         assert ok
-        assert "e2fsck" in [c[0] for c in calls]
+        assert "e2fsck" in [c[0] for c in checks]
         assert calls[-1][0] == "resize2fs"
 
     def test_resize_refuses_non_ext4(self):

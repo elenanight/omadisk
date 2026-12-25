@@ -146,3 +146,96 @@ class TestDriveMounts:
             {"device": "/dev/sdb1", "mountpoint": "/run/media/elena/Projects"},
             {"device": "/dev/sdb2", "mountpoint": "/mnt/games3"},
         ]
+
+
+class TestDeletePartition:
+    def _fake_run(self, monkeypatch, targets, calls):
+        import subprocess as sp
+
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            if args[0] == "findmnt":
+                return sp.CompletedProcess(args, 0, targets, "")
+            return sp.CompletedProcess(args, 0, "", "")
+
+        monkeypatch.setattr("omadisk.helper.subprocess.run", fake_run)
+        monkeypatch.setattr(
+            PrivilegedHelper, "_command",
+            classmethod(lambda cls, args, stdin=None: (True, "")),
+        )
+
+    def test_system_mount_refused(self, monkeypatch):
+        calls = []
+        self._fake_run(monkeypatch, "/\n", calls)
+        ok, message = PrivilegedHelper._do_delete_partition(
+            {"drive": "sdb", "number": 1}, {}
+        )
+        assert not ok
+        assert "system mount" in message
+        assert not any(args[0] == "sfdisk" for args in calls)
+
+    def test_still_mounted_refused(self, monkeypatch):
+        calls = []
+        self._fake_run(monkeypatch, "/mnt/busy\n", calls)
+        ok, message = PrivilegedHelper._do_delete_partition(
+            {"drive": "sdb", "number": 1}, {}
+        )
+        assert not ok
+        assert "still mounted" in message
+        assert not any(args[0] == "sfdisk" for args in calls)
+
+    def test_unmounted_partition_deleted(self, monkeypatch):
+        calls = []
+        self._fake_run(monkeypatch, "", calls)
+        ok, _message = PrivilegedHelper._do_delete_partition(
+            {"drive": "sdb", "number": 1}, {}
+        )
+        assert ok
+        assert any(args[0] == "sfdisk" for args in calls)
+
+
+class TestResizeFilesystemCheck:
+    def _fake_tools(self, monkeypatch, fsck_code, fsck_output):
+        import subprocess as sp
+
+        commands = []
+        monkeypatch.setattr(
+            "omadisk.helper.subprocess.run",
+            lambda args, **kw: sp.CompletedProcess(args, 0, "", ""),
+        )
+        monkeypatch.setattr(
+            PrivilegedHelper, "_command",
+            classmethod(
+                lambda cls, args, stdin=None: commands.append(args) or (True, "")
+            ),
+        )
+        monkeypatch.setattr(
+            PrivilegedHelper, "_command_rc",
+            classmethod(lambda cls, args, stdin=None: (fsck_code, fsck_output)),
+        )
+        return commands
+
+    def test_fsck_uncorrected_refuses_resize(self, monkeypatch):
+        commands = self._fake_tools(monkeypatch, 4, "FILE SYSTEM WAS MODIFIED")
+        ok, message = PrivilegedHelper._do_resize_filesystem(
+            {"device": "/dev/sdb1", "fstype": "ext4", "size_bytes": 1024**3}, {}
+        )
+        assert not ok
+        assert "check failed" in message
+        assert not any(args[0] == "resize2fs" for args in commands)
+
+    def test_fsck_corrected_resizes(self, monkeypatch):
+        commands = self._fake_tools(monkeypatch, 1, "errors corrected")
+        ok, _message = PrivilegedHelper._do_resize_filesystem(
+            {"device": "/dev/sdb1", "fstype": "ext4", "size_bytes": 1024**3}, {}
+        )
+        assert ok
+        assert any(args[0] == "resize2fs" for args in commands)
+
+    def test_fsck_clean_resizes(self, monkeypatch):
+        commands = self._fake_tools(monkeypatch, 0, "clean")
+        ok, _message = PrivilegedHelper._do_resize_filesystem(
+            {"device": "/dev/sdb1", "fstype": "ext4", "size_bytes": 1024**3}, {}
+        )
+        assert ok
+        assert any(args[0] == "resize2fs" for args in commands)
