@@ -148,11 +148,16 @@ class TestThemeContrast:
 
     THEMES: ClassVar[list[Theme]] = [
         Theme(),  # stock dark blue accent
-        Theme(
+        Theme(  # Omarchy Matte Black, Elena's dull-Details theme
             accent="#e68e0d",
+            selection="#2a2a2a",
+            muted="#333333",
             background="#121212",
             dark_background="#0d0d0d",
+            lighter_background="#1e1e1e",
             foreground="#bebebe",
+            dark_foreground="#555555",
+            light_foreground="#8a8a8d",
         ),
         Theme(
             accent="#333333",
@@ -186,9 +191,16 @@ class TestThemeContrast:
             assert Theme.contrast(theme.mnemonic_accent, theme.background) >= 4.5
 
     def test_good_accent_passes_through_untouched(self):
-        theme = Theme(accent="#e68e0d", background="#121212")
+        # Matte Black: orange accent stays orange, dark text on it.
+        theme = Theme(
+            accent="#e68e0d",
+            background="#121212",
+            dark_background="#0d0d0d",
+            foreground="#bebebe",
+        )
         assert theme.checked_background == "#e68e0d"
         assert theme.mnemonic_accent == "#e68e0d"
+        assert theme.on_checked == "#0d0d0d"
 
     def test_stylesheet_carries_derived_checked_colors(self):
         theme = Theme(accent="#333333", background="#121212")
