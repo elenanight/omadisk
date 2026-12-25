@@ -26,7 +26,8 @@ and resize trusts the e2fsck exit code — plus release notes in
 an in-app overlay and an upgrade restart countdown, on top of
 the SMART detail view and benchmark history from 0.1.3 and
 the update check with one-click upgrade. On dev for 0.1.5:
-Keeper groundwork — the qcow2 vault shelf.
+LUKS lock/unlock proven on a real volume, and NTFS resize —
+the groundwork Keeper's sealed vault will stand on.
 What works today:
 
 ### See your disks
@@ -146,7 +147,7 @@ What works today:
 Known limits today:
 
 - LUKS lock/unlock is built but not yet proven against a real
-  locked volume — that proof is the 0.1.6 build
+  locked volume — that proof is the 0.1.5 build
 - NTFS resize is not wired up yet; it lands with LUKS
 - The polkit policy/helper installs on first run if you approve
   it (or later from the top-bar menu, or `./install.sh --polkit`),
@@ -296,8 +297,8 @@ earn their code.
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
 | 0.1.3 | SMART detail view, benchmark history — shipped |
 | 0.1.4 | Helper safety pass: stale-helper update detection, partition-delete guard for system mounts, e2fsck exit-code verdict for resize; in-app release notes overlay, upgrade restart countdown — shipped |
-| 0.1.5 | Keeper groundwork (qcow2 vault shelf) — next up |
-| 0.1.6 | LUKS lock/unlock proven on a real volume, NTFS resize |
+| 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize — next up |
+| 0.1.6 | Keeper groundwork (qcow2 vault shelf) |
 | 0.1.7 | Clone/copy and ISO wizard recipes |
 | 0.1.8 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
 | 0.1.9 | Bar companion plugin |
