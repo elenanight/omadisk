@@ -21,7 +21,8 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 Early, but real. Latest release: **0.1.2** (shipped) —
 update check with one-click upgrade, and the polkit helper
-installs itself on first run. What works today:
+installs itself on first run. On dev, **0.1.3** adds the SMART
+detail view and benchmark history. What works today:
 
 ### See your disks
 
@@ -29,7 +30,9 @@ installs itself on first run. What works today:
   (LUKS containers show their unlocked filesystem inside)
 - Friendly drive names — Seagate HDD, USB drive, 512GB SSD —
   with the full model kept in the details pane
-- SMART health at a glance, °C/°F toggle that persists
+- SMART health at a glance, °C/°F toggle that persists, plus a
+  SMART detail view: every attribute in plain words, verdict first
+  (SATA and NVMe, through udisks2)
 - Auto-refresh when drives appear or vanish; newly plugged
   removable partitions mount themselves while the app is open
 - Omarchy theme support — follows your active theme automatically,
@@ -64,7 +67,9 @@ installs itself on first run. What works today:
 - One universal mount name check everywhere a mount point is
   named — wizard, actions, helper: a name already used in
   fstab or live-mounted by another drive is refused by name
-- Read-only benchmark with pause, resume, and cancel
+- Read-only benchmark with pause, resume, and cancel; every run
+  lands in benchmark history with a trend line (device and label
+  only — never serials or UUIDs)
 
 <table>
   <tr>
@@ -175,7 +180,9 @@ omadisk mount sdc1
 omadisk unmount sdc1         # alias: umount
 omadisk eject sdc            # unmounts first, then powers off
 omadisk smart sda            # health, temperature (alias: health)
+omadisk smart sda --detail   # every SMART attribute, verdict first
 omadisk benchmark sda1       # read-only speed test (alias: bench)
+omadisk benchmark --history  # recorded runs and trend
 omadisk rename sdc1 Test     # alias: label
 omadisk resize sdc1 0.2      # new size in GiB
 omadisk create partition usb 50gb Games
@@ -262,8 +269,8 @@ earn their code.
 | Version | What lands |
 |---|---|
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
-| 0.1.3 | SMART detail view, benchmark history — next up |
-| 0.1.4 | Keeper groundwork (qcow2 vault shelf) |
+| 0.1.3 | SMART detail view, benchmark history — in progress on dev |
+| 0.1.4 | Keeper groundwork (qcow2 vault shelf) — next up |
 | 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
 | 0.1.6 | Clone/copy and ISO wizard recipes |
 | 0.1.7 | Bar companion plugin |
