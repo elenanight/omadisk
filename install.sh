@@ -15,5 +15,7 @@ echo "Installed. Try: omadisk list"
 if [ "${1:-}" = "--polkit" ]; then
     sudo install -Dm644 packaging/org.omadisk.policy /usr/share/polkit-1/actions/org.omadisk.policy
     sudo install -Dm755 packaging/omadisk-helper /usr/lib/omadisk/omadisk-helper
+    sudo mkdir -p /usr/lib/omadisk/omadisk
+    sudo cp src/omadisk/*.py src/omadisk/*.qss src/omadisk/*.css /usr/lib/omadisk/omadisk/
     echo "Polkit policy + helper installed (one kept authorization)."
 fi

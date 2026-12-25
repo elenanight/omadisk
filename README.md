@@ -103,15 +103,25 @@ Early, but real. What works today:
   with aliases and sentence-style create
 - `omadisk --test` runs the suite and opens an
   Omarchy-themed HTML report
+- Update check on startup against GitHub releases: a banner
+  announces each new version once, with release notes and a
+  one-click Upgrade button (uv-tool installs reinstall from the
+  release tag; a clean git checkout fast-forwards and syncs).
+  `omadisk update --check` does the same look from the terminal.
+  Offline, it stays silent; nothing upgrades without your click
+- First run offers to install the polkit policy and privileged
+  helper (one administrator approval), so queued operations take
+  one password for the whole run; declining is remembered and the
+  top-bar menu can install it later
 
 Known limits today:
 
 - LUKS lock/unlock is built but not yet proven against a real
   locked volume — that proof is the 0.1.5 build
 - NTFS resize is not wired up yet; it lands with LUKS
-- The polkit policy/helper in `packaging/` is not installed by
-  default; without it, authorization falls back to one prompt
-  per queue run
+- The polkit policy/helper installs on first run if you approve
+  it (or later from the top-bar menu, or `./install.sh --polkit`);
+  without it, authorization falls back to one prompt per queue run
 
 What's coming:
 
@@ -173,6 +183,7 @@ omadisk delete sdc2          # alias: rm
 omadisk mountpoint sda1 /mnt/games   # rename mount point, fstab follows
 omadisk release sda1         # release from fstab and unmount
 omadisk cleanup              # sweep stale fstab entries
+omadisk update               # check GitHub releases, upgrade if newer
 omadisk --test               # run the suite, open the report
 ```
 
@@ -238,7 +249,7 @@ earn their code.
 
 | Version | What lands |
 |---|---|
-| 0.1.2 | In-app update check against GitHub releases |
+| 0.1.2 | Update check + one-click upgrade, polkit helper first-run install (this release) |
 | 0.1.3 | SMART detail view, benchmark history |
 | 0.1.4 | Keeper groundwork (qcow2 vault shelf) |
 | 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |

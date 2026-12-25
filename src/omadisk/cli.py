@@ -122,12 +122,52 @@ class Cli:
         sub.add_parser(
             "cleanup", help="sweep stale fstab entries whose drives are gone"
         )
+        update = sub.add_parser(
+            "update", help="check GitHub releases and upgrade omadisk"
+        )
+        update.add_argument(
+            "--check",
+            action="store_true",
+            help="only report whether a newer release exists",
+        )
+        update.add_argument("--yes", action="store_true", help="upgrade without asking")
         args = parser.parse_args(argv)
         if args.verb is None:
             parser.print_help()
             return 0
         verb = cls.ALIASES.get(args.verb, args.verb)
         return getattr(cls, f"_{verb}")(args)
+
+    @staticmethod
+    def _update(args) -> int:
+        from omadisk.updates import UpdateChecker, Upgrader
+
+        checker = UpdateChecker()
+        release = checker.newer_release()
+        current = UpdateChecker.current_version()
+        if release is None:
+            print(
+                f"omadisk {current} is current, or GitHub could "
+                "not be reached. Nothing changed."
+            )
+            return 0
+        print(f"omadisk {release.version} is available (you have {current}).")
+        print(release.url)
+        if args.check:
+            return 0
+        plan = Upgrader().plan(release)
+        if plan.refusal is not None:
+            print(plan.refusal)
+            return 1
+        print(plan.explanation)
+        if not args.yes:
+            answer = input(f"Upgrade to {release.version}? [y/N] ")
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Left as is.")
+                return 0
+        ok, message = Upgrader().execute(plan)
+        print(message)
+        return 0 if ok else 1
 
     @staticmethod
     def _drives():
