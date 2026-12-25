@@ -272,27 +272,32 @@ class UpdateController:
     # -- privileged helper ---------------------------------------
 
     def offer_polkit_install(self) -> None:
-        if self.polkit.is_installed() or self.settings.polkit_declined:
+        if self.polkit.is_current() or self.settings.polkit_declined:
             return
+        updating = self.polkit.is_installed()
         if not MessageDialog.confirm(
             self.window,
-            "Install the privileged helper?",
+            "Update the privileged helper?"
+            if updating
+            else "Install the privileged helper?",
             "Queued disk operations can take one password for the "
             "whole run instead of one per job. That needs the "
             "omadisk polkit policy and helper installed once, with "
             "administrator approval.",
-            confirm_text="Install",
+            confirm_text="Update" if updating else "Install",
         ):
             self.settings.polkit_declined = True
             self.settings.save()
             self.show_message(
-                "Helper not installed. The top-bar menu can install it later."
+                "Helper not updated. The top-bar menu can update it later."
+                if updating
+                else "Helper not installed. The top-bar menu can install it later."
             )
             return
         self.install_polkit()
 
     def install_polkit(self) -> None:
-        if self.polkit.is_installed():
+        if self.polkit.is_current():
             self.show_message("Privileged helper is already installed.")
             return
         progress = MessageDialog.progress(

@@ -18,6 +18,10 @@ class PolkitSetup:
     HELPER_PATH: ClassVar[Path] = Path("/usr/lib/omadisk/omadisk-helper")
     PACKAGE_PATH: ClassVar[Path] = Path("/usr/lib/omadisk/omadisk")
 
+    # File types the installer copies from the package folder into
+    # the installed package; INSTALLER_TEXT below uses the same set.
+    PACKAGE_SUFFIXES: ClassVar[tuple[str, ...]] = (".py", ".qss", ".css")
+
     # Kept identical to packaging/org.omadisk.policy and
     # packaging/omadisk-helper; a test holds them together so the
     # installed tool (which has no packaging/ folder) installs the
@@ -112,6 +116,41 @@ print("installed")
             and (self.package_path / "helper.py").is_file()
         )
 
+    def is_current(self) -> bool:
+        """Installed, and byte-identical to what this version installs.
+
+        An upgrade replaces the app but not the root-owned copies
+        under /usr, so existence alone (is_installed) can leave a
+        stale helper in place forever. Compare the policy and helper
+        against the embedded texts and the installed package against
+        this package, file for file.
+        """
+        if not self.is_installed():
+            return False
+        try:
+            if self.policy_path.read_text() != self.POLICY_TEXT:
+                return False
+            if self.helper_path.read_text() != self.HELPER_TEXT:
+                return False
+            source = {
+                item.name: item
+                for item in self.package_dir.iterdir()
+                if item.is_file() and item.suffix in self.PACKAGE_SUFFIXES
+            }
+            installed = {
+                item.name: item
+                for item in self.package_path.iterdir()
+                if item.is_file() and item.suffix in self.PACKAGE_SUFFIXES
+            }
+            if source.keys() != installed.keys():
+                return False
+            return all(
+                installed[name].read_bytes() == item.read_bytes()
+                for name, item in source.items()
+            )
+        except OSError:
+            return False
+
     def install_command(self, staging: Path) -> list[str]:
         return [
             "pkexec",
@@ -130,7 +169,7 @@ print("installed")
             (staging / "omadisk-helper").write_text(self.HELPER_TEXT)
             (staging / "install-polkit.py").write_text(self.INSTALLER_TEXT)
             result = self._run(self.install_command(staging))
-        if result.returncode == 0 and self.is_installed():
+        if result.returncode == 0 and self.is_current():
             return True, (
                 "Privileged helper installed. Queued operations now "
                 "take one password for the whole run."
