@@ -22,8 +22,11 @@ operations as a chain you can pause, resume, and stop cleanly.
 Early, but real. Latest release: **0.1.3** (shipped) — SMART
 detail view and benchmark history are in, on top of the update
 check with one-click upgrade and the polkit helper that installs
-itself on first run. Riding on dev for the next release: release
-notes in an in-app overlay, and an upgrade restart countdown.
+itself on first run. On dev for 0.1.4: a helper safety pass — a
+stale installed helper is detected and offered as an update,
+partition delete refuses system mounts, and resize trusts the
+e2fsck exit code — plus release notes in an in-app overlay and
+an upgrade restart countdown.
 What works today:
 
 ### See your disks
@@ -129,7 +132,7 @@ What works today:
 Known limits today:
 
 - LUKS lock/unlock is built but not yet proven against a real
-  locked volume — that proof is the 0.1.5 build
+  locked volume — that proof is the 0.1.6 build
 - NTFS resize is not wired up yet; it lands with LUKS
 - The polkit policy/helper installs on first run if you approve
   it (or later from the top-bar menu, or `./install.sh --polkit`);
@@ -276,13 +279,14 @@ earn their code.
 |---|---|
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
 | 0.1.3 | SMART detail view, benchmark history — shipped |
-| 0.1.4 | Keeper groundwork (qcow2 vault shelf) — next up |
-| 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
-| 0.1.6 | Clone/copy and ISO wizard recipes |
-| 0.1.7 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
-| 0.1.8 | Bar companion plugin |
-| 0.1.9 | i18n groundwork |
-| 0.1.10 | Accessibility pass |
+| 0.1.4 | Helper safety pass: stale-helper update detection, partition-delete guard for system mounts, e2fsck exit-code verdict for resize; in-app release notes overlay, upgrade restart countdown |
+| 0.1.5 | Keeper groundwork (qcow2 vault shelf) |
+| 0.1.6 | LUKS lock/unlock proven on a real volume, NTFS resize |
+| 0.1.7 | Clone/copy and ISO wizard recipes |
+| 0.1.8 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
+| 0.1.9 | Bar companion plugin |
+| 0.1.10 | i18n groundwork |
+| 0.1.11 | Accessibility pass |
 | 0.2.0 | AUR package |
 
 ## License
