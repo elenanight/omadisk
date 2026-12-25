@@ -60,5 +60,10 @@ class TestTopBarGlyphs:
         assert bar.menu_button.text() == Icons.MENU
         assert bar.menu_button.accessibleName() == "Updates and helper menu"
         labels = [action.text() for action in bar.menu.actions()]
-        assert labels == ["Check for updates", "Install privileged helper…"]
+        assert labels == [
+            "Check for updates",
+            "Install privileged helper…",
+            "",
+            "Benchmark history",
+        ]
         bar.close()

@@ -380,3 +380,20 @@ QPushButton#applyButton:disabled {
     background: $lighter_background;
     color: $muted;
 }
+
+QTableWidget {
+	background-color: $dark_background;
+	color: $foreground;
+	border: 1px solid $muted;
+	alternate-background-color: $lighter_background;
+	font-size: 13px;
+	outline: none;
+	gridline-color: $muted;
+}
+QTableWidget::item {
+	padding: 4px 6px;
+}
+QTableWidget::item:selected {
+	background-color: $selection;
+	color: $foreground;
+}
