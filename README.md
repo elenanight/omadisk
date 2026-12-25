@@ -19,10 +19,12 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 ## Status
 
-Early, but real. Latest release: **0.1.2** (shipped) —
-update check with one-click upgrade, and the polkit helper
-installs itself on first run. On dev, **0.1.3** adds the SMART
-detail view and benchmark history. What works today:
+Early, but real. Latest release: **0.1.3** (shipped) — SMART
+detail view and benchmark history are in, on top of the update
+check with one-click upgrade and the polkit helper that installs
+itself on first run. Riding on dev for the next release: release
+notes in an in-app overlay, and an upgrade restart countdown.
+What works today:
 
 ### See your disks
 
@@ -273,7 +275,7 @@ earn their code.
 | Version | What lands |
 |---|---|
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
-| 0.1.3 | SMART detail view, benchmark history — in progress on dev |
+| 0.1.3 | SMART detail view, benchmark history — shipped |
 | 0.1.4 | Keeper groundwork (qcow2 vault shelf) — next up |
 | 0.1.5 | LUKS lock/unlock proven on a real volume, NTFS resize |
 | 0.1.6 | Clone/copy and ISO wizard recipes |
