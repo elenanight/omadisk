@@ -21,7 +21,8 @@ class BenchmarkOverlay(QWidget):
 
     The top-bar Benchmark button opens this overlay instead of
     firing a run at whatever happens to be selected. The history
-    table follows the chosen path; "All devices" widens it.
+    history shows all devices by default; unchecking
+    "All devices" narrows it to the chosen path.
     """
 
     run_requested = Signal(object)  # the chosen Partition
@@ -93,6 +94,7 @@ class BenchmarkOverlay(QWidget):
         self.all_devices.setToolTip("Show benchmark history for every device")
         self.all_devices.setCursor(Qt.CursorShape.PointingHandCursor)
         self.all_devices.setMinimumHeight(38)
+        self.all_devices.setChecked(True)
         self.all_devices.toggled.connect(self._refresh_history)
         history_row.addWidget(history_title, 1)
         history_row.addWidget(self.all_devices)
@@ -130,7 +132,7 @@ class BenchmarkOverlay(QWidget):
         partitions: list[Partition],
         selected: Partition | None = None,
         history: BenchmarkHistory | None = None,
-        all_devices: bool = False,
+        all_devices: bool = True,
     ) -> None:
         if history is not None:
             self._history = history
