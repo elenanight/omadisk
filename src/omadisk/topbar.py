@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omadisk.icons import Icons
+
 
 class TopBar(QToolBar):
     """Title, Actions, Wizard and Benchmark centered, Details right."""
@@ -75,8 +77,10 @@ class TopBar(QToolBar):
         self.addAction(self.toggle_details)
 
         menu_button = QToolButton(self)
-        menu_button.setText("⋯")
+        menu_button.setText(Icons.MENU)
+        menu_button.setObjectName("topbarGlyph")
         menu_button.setToolTip("Updates and helper")
+        menu_button.setAccessibleName("Updates and helper menu")
         menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(menu_button)
         check_updates = QAction("Check for updates", menu)
@@ -91,15 +95,23 @@ class TopBar(QToolBar):
         menu.addAction(install_helper)
         menu_button.setMenu(menu)
         self.addWidget(menu_button)
+        self.menu_button = menu_button
+        self.menu = menu
 
-        refresh_action = QAction("⟳", self)
+        refresh_action = QAction(Icons.REFRESH, self)
         refresh_action.setToolTip("Refresh (F5)")
+        refresh_action.setStatusTip("Refresh drives (F5)")
         refresh_action.setShortcut(QKeySequence.StandardKey.Refresh)
         refresh_action.triggered.connect(
             lambda checked=False: self.refresh_requested.emit()
         )
         self.addAction(refresh_action)
         self.refresh_action = refresh_action
+        refresh_button = self.widgetForAction(refresh_action)
+        if refresh_button is not None:
+            refresh_button.setObjectName("topbarGlyph")
+            refresh_button.setAccessibleName("Refresh drives")
+            refresh_button.setToolTip("Refresh (F5)")
 
     def _spacer(self) -> QWidget:
         spacer = QWidget()
