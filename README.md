@@ -55,7 +55,8 @@ What works today:
 - Rename filesystem labels, with per-filesystem length limits
 - Resize filesystem and partition together, with a safety-buffer
   slider (used space + 15%); offline filesystems unmount, check,
-  resize, and mount again in one flow
+  resize, and mount again in one flow — and the check is judged
+  by the fsck exit code, never by words in its output
 - Move partitions with a GParted-style disk map: see where the
   partition sits, drag left or right into free space, ghost shows
   where it lands
@@ -66,7 +67,9 @@ What works today:
   cards, label — created, formatted, and mounted in one flow
 - Delete partitions with a confirm dialog naming the exact
   device; mounted partitions unmount first in the same flow,
-  system volumes refuse in plain words
+  system volumes refuse in plain words — and the privileged
+  helper checks again on its own side, so no path reaches the
+  delete for a system mount
 - Change a mount point: rename where a partition mounts, its
   fstab entry updates to match (with backup), and it remounts
   there — rolling back if anything fails
@@ -122,12 +125,16 @@ What works today:
   announces each new version once, with release notes and a
   one-click Upgrade button (uv-tool installs reinstall from the
   release tag; a clean git checkout fast-forwards and syncs).
+  Release notes also live in an in-app overlay in the top-bar
+  menu, and a finished upgrade offers Restart now or Later,
+  with a 3-2-1 countdown before it relaunches itself.
   `omadisk update --check` does the same look from the terminal.
   Offline, it stays silent; nothing upgrades without your click
 - First run offers to install the polkit policy and privileged
   helper (one administrator approval), so queued operations take
   one password for the whole run; declining is remembered and the
-  top-bar menu can install it later
+  top-bar menu can install it later. If the installed helper
+  falls behind the app, the same offer returns as an Update
 
 Known limits today:
 
@@ -135,8 +142,10 @@ Known limits today:
   locked volume — that proof is the 0.1.6 build
 - NTFS resize is not wired up yet; it lands with LUKS
 - The polkit policy/helper installs on first run if you approve
-  it (or later from the top-bar menu, or `./install.sh --polkit`);
-  without it, authorization falls back to one prompt per queue run
+  it (or later from the top-bar menu, or `./install.sh --polkit`),
+  and an out-of-date installed helper is offered as an update
+  the same way; without it, authorization falls back to one
+  prompt per queue run
 
 What's coming:
 
