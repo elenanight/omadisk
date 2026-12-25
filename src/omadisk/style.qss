@@ -276,6 +276,20 @@ QDialog {
     color: $foreground;
     font-size: 13px;
 }
+#countdownNumber {
+    color: $accent;
+    font-size: 64px;
+    font-weight: bold;
+    background: transparent;
+}
+#releaseNotesBody {
+    background-color: $lighter_background;
+    color: $foreground;
+    border: 1px solid $muted;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+}
 #updateBanner {
     background-color: $lighter_background;
     border: none;

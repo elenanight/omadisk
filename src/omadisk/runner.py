@@ -57,6 +57,69 @@ class ActionRunner:
         self._queue: list[tuple[str, object]] = []
         self._busy = False
 
+    # -- upgrade / restart guard ---------------------------------
+    # Elena: upgrading pauses whatever ops were running, and a
+    # running disk operation is never killed mid-flight. Only
+    # benchmark/chain workers can pause safely; anything else
+    # running defers the upgrade, and a busy or waiting queue
+    # defers the restart (queued starters are closures, they
+    # cannot ride across a relaunch).
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    @property
+    def waiting_count(self) -> int:
+        return len(self._queue)
+
+    def _pausable_worker(self):
+        return self.chain_runner or self.benchmark_worker
+
+    def pause_pausable(self) -> bool:
+        worker = self._pausable_worker()
+        if worker is None or worker.paused:
+            return False
+        worker.pause()
+        self.operations.set_paused(True)
+        return True
+
+    def resume_pausable(self) -> bool:
+        worker = self._pausable_worker()
+        if worker is None or not worker.paused:
+            return False
+        worker.resume()
+        self.operations.set_paused(False)
+        return True
+
+    def upgrade_blocker(self) -> str | None:
+        """Plain refusal when upgrading now would endanger ops."""
+        if self._busy and self._pausable_worker() is None:
+            return (
+                "A disk operation is running and cannot pause "
+                "safely, so the upgrade waits. Nothing changed; "
+                "upgrade again when the queue is idle."
+            )
+        return None
+
+    def restart_blocker(self) -> str | None:
+        """Plain refusal when restarting now would drop ops."""
+        if self._busy:
+            return (
+                "Operations are still running or paused, so "
+                "omadisk will not restart over them. The new "
+                "version is installed; finish or cancel the "
+                "queue, then restart when ready."
+            )
+        if self._queue:
+            return (
+                f"{len(self._queue)} queued job(s) are waiting "
+                "and cannot ride across a restart, so omadisk "
+                "stays open. The new version is installed; run "
+                "or clear the queue, then restart when ready."
+            )
+        return None
+
     def _enqueue(self, title: str, starter) -> None:
         """Append a job to the queue; nothing runs until Start."""
         self._queue.append((title, starter))
