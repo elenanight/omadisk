@@ -19,14 +19,14 @@ operations as a chain you can pause, resume, and stop cleanly.
 
 ## Status
 
-Early, but real. Latest release: **0.1.3** (shipped) — SMART
-detail view and benchmark history are in, on top of the update
-check with one-click upgrade and the polkit helper that installs
-itself on first run. On dev for 0.1.4: a helper safety pass — a
-stale installed helper is detected and offered as an update,
-partition delete refuses system mounts, and resize trusts the
-e2fsck exit code — plus release notes in an in-app overlay and
-an upgrade restart countdown.
+Early, but real. Latest release: **0.1.4** (shipped) — a
+helper safety pass: a stale installed helper is detected and
+offered as an update, partition delete refuses system mounts,
+and resize trusts the e2fsck exit code — plus release notes in
+an in-app overlay and an upgrade restart countdown, on top of
+the SMART detail view and benchmark history from 0.1.3 and
+the update check with one-click upgrade. On dev for 0.1.5:
+Keeper groundwork — the qcow2 vault shelf.
 What works today:
 
 ### See your disks
@@ -295,8 +295,8 @@ earn their code.
 |---|---|
 | 0.1.2 | Update check + one-click upgrade, polkit helper first-run install — shipped |
 | 0.1.3 | SMART detail view, benchmark history — shipped |
-| 0.1.4 | Helper safety pass: stale-helper update detection, partition-delete guard for system mounts, e2fsck exit-code verdict for resize; in-app release notes overlay, upgrade restart countdown |
-| 0.1.5 | Keeper groundwork (qcow2 vault shelf) |
+| 0.1.4 | Helper safety pass: stale-helper update detection, partition-delete guard for system mounts, e2fsck exit-code verdict for resize; in-app release notes overlay, upgrade restart countdown — shipped |
+| 0.1.5 | Keeper groundwork (qcow2 vault shelf) — next up |
 | 0.1.6 | LUKS lock/unlock proven on a real volume, NTFS resize |
 | 0.1.7 | Clone/copy and ISO wizard recipes |
 | 0.1.8 | Visual fstab panel from the hamburger menu: read-only entry cards with attribute chips (filesystem type, mount options, nofail, pass number), stale-entry warning chips |
