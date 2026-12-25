@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=omadisk
-Comment=Omarchy-native disk manager 0.1.1
+Comment=Omarchy-native disk manager
 Exec=omadisk
 Icon=omadisk
 Categories=System;Filesystem;
